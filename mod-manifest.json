@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-04T07:02:59Z",
+  "updated_at": "2026-12-04T23:20:29Z",
   "mods": [
     {
       "name": "MegaHoe",
@@ -177,6 +177,14 @@
       "dll_name": "MegaCommander.dll",
       "plugin_folder": "MegaCommander",
       "description": "Admin and dev console commands — devcommands, aliases, key binds, autocomplete and server tooling (fork of JereKuusela's Server Devcommands) v1.0.2 — stands down with a clear error if the original Server Devcommands is also installed: both carry the same Player.Update transpiler, and two copies made HarmonyX drop every mod's Player.Update patch (MegaStuff auto-pickup/quick deposit, MegaBuilder grid keys). v1.0.3 — takes over from the original instead of standing down: if Server Devcommands is also installed, its Harmony patches are removed and its component disabled before MegaCommander loads, so a stale original (1.109 on Valheim 1.0 threw a NullReference every physics tick from its teleport postfix and killed auto-pickup) can no longer break the game. Uninstall the original anyway."
+    },
+    {
+      "name": "MegaMates",
+      "version": "1.0.0",
+      "download_url": "https://github.com/LordRikiller/MegaMates/releases/download/v1.0.0/MegaMates.dll",
+      "dll_name": "MegaMates.dll",
+      "plugin_folder": "MegaMates",
+      "description": "Your other characters join you as NPC mates. They set out from the starter runes, then follow you like a tame or guard your base, fighting with whatever the alt last wore and carried at its item levels: full Eitr armour = staffs picked by the enemy's weaknesses (Staff of Protection shields you, Dead Raiser/Spirit Caller keep 1 skeleton + 1 spirit up), some Eitr armour = staffs and weapons in turn, none = main/off hand or two-hander plus bow or crossbow at range (reads the MegaQoL/MiniQoL equipment panel slots). 350 health, unlimited stamina and Eitr, endless ammo, block and parry, heal on player health ticks, drink a health mead when low and copy every mead you drink. They match your speed, come through portals, hold fast on your ship, open and close doors, never damage player builds, and only take player damage with PvP on. They use and raise the alt's real skills (written back to the alt's save) and drop nothing when they fall: back at the runes 30 s later. F12 = duty roster (up to 3 on duty), E on a mate = follow / guard base, Shift+E = roster. Install on the server and every client."
     }
   ]
 }
