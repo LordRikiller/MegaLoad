@@ -1,6 +1,6 @@
 [package]
 name = "megaload"
-version = "1.28.3"
+version = "1.28.4"
 description = "MegaLoad - Valheim Mod Manager"
 authors = ["Rik"]
 edition = "2021"

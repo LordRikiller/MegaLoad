@@ -146,6 +146,38 @@ function loc(token) {
   return stripRichText(text);
 }
 
+// ── Trinkets (Valheim 1.0) ──
+// A trinket's power is NOT its equip effect: it is m_fullAdrenalineSE, fired when the
+// adrenaline bar (m_maxAdrenaline) fills from combat. MegaDataExtractor 1.15.0+ dumps
+// it as `adrenalineEffect` with the game's own tooltip text (numbers included). Older
+// dumps fall back to the localised summary under the se_<trinket> keys, which share
+// the item's token stem ($item_trinketx -> se_trinketx, typos and all).
+function buildTrinket(item) {
+  const se = item.adrenalineEffect || null;
+  if (item.itemType !== "Trinket" && !se) return null;
+  const seKey = (item.name || "").replace(/^\$item_/, "se_");
+  const effectName = (se && loc(se.displayName)) || stripRichText(localization[seKey] || "");
+  const description = (se && loc(se.tooltip)) || stripRichText(localization[seKey + "_description"] || "");
+  let effectLines = [];
+  if (se && se.tooltipText) {
+    effectLines = se.tooltipText.split(/\r?\n/).map((l) => stripRichText(l).trim()).filter(Boolean);
+    // GetTooltipString leads with the SE's own tooltip — already shown as description.
+    if (effectLines.length && description && effectLines[0] === description) effectLines.shift();
+  }
+  const duration = se && se.modifiers && typeof se.modifiers.ttl === "number" ? se.modifiers.ttl : undefined;
+  if (!effectName && !description && !effectLines.length) return null;
+  const num = (v) => (typeof v === "number" && v > 0 ? v : undefined);
+  return {
+    effectName,
+    description,
+    effectLines,
+    ...(duration ? { duration } : {}),
+    ...(num(item.maxAdrenaline) ? { maxAdrenaline: item.maxAdrenaline } : {}),
+    ...(num(item.blockAdrenaline) ? { blockAdrenaline: item.blockAdrenaline } : {}),
+    ...(num(item.perfectBlockAdrenaline) ? { perfectBlockAdrenaline: item.perfectBlockAdrenaline } : {}),
+  };
+}
+
 // Strip Unity rich text tags from names/descriptions
 function stripRichText(text) {
   if (!text) return "";
@@ -2265,6 +2297,7 @@ for (const item of items) {
     // populated by MegaDataExtractor v1.5.0+. `null` for non-chest pieces and
     // for non-armor items. Frontend looks it up by walking the set on demand.
     setEffect: item.setEffect || null,
+    ...(buildTrinket(item) ? { trinket: buildTrinket(item) } : {}),
     refinement: REFINEMENT_BY_ITEM[item.prefab]
       ? { id: REFINEMENT_BY_ITEM[item.prefab], name: loc(findItemName(REFINEMENT_BY_ITEM[item.prefab])) }
       : null,
@@ -3977,6 +4010,19 @@ export interface SetEffect {
   modifiers: Record<string, string | number | boolean | Record<string, string>>;
 }
 
+// A trinket's adrenaline effect (m_fullAdrenalineSE), fired when the adrenaline
+// bar fills. effectLines is the game's own tooltip (MegaDataExtractor 1.15.0+);
+// older dumps carry only the localised name + description.
+export interface TrinketEffect {
+  effectName: string;      // e.g. "Neckstabber"
+  description: string;     // e.g. "Health regenerates faster, running and attacking costs less stamina..."
+  effectLines: string[];   // e.g. ["Health regen: +50%", "Duration: 30"]
+  duration?: number;       // seconds
+  maxAdrenaline?: number;  // adrenaline needed to trigger
+  blockAdrenaline?: number;        // adrenaline per block
+  perfectBlockAdrenaline?: number; // adrenaline per parry
+}
+
 export type ItemType =
   | "Material"
   | "Weapon"
@@ -4043,6 +4089,7 @@ export interface ValheimItem {
   wikiUrl: string;      // Verified wiki URL (empty if no page exists)
   wikiGroup: string;    // Wiki group page name (empty if item has its own page)
   setEffect?: SetEffect | null; // Armor only — set bonus mechanics on the chest piece
+  trinket?: TrinketEffect; // Trinkets only — what fires when the adrenaline bar fills
   refinement?: { id: string; name: string } | null; // Idol the Forge of Potential consumes to refine this item (1.0); not a crafting cost
   craftAmount?: number; // How many one craft yields, when more than 1 (arrows 20, Bread Dough 2, meads 6)
   producedBy?: ProducedBy; // Factory conversion for outputs with no Recipe (Copper ← Copper Ore at the Smelter)

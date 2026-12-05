@@ -2187,6 +2187,56 @@ function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void })
               </div>
             )}
 
+            {/* Trinket — the adrenaline effect that fires when the bar fills.
+                effectLines is the game's own tooltip ("Health regen: +50%"). */}
+            {item.trinket && (
+              <div className="glass rounded-xl p-5 border border-amber-500/20">
+                <div className="flex items-center justify-between mb-2">
+                  <h2 className="text-sm font-semibold text-zinc-200">Adrenaline Effect</h2>
+                  {item.trinket.maxAdrenaline != null && (
+                    <span className="text-[10px] text-zinc-500" title="Adrenaline needed to trigger the effect">
+                      Triggers at <span className="text-amber-400 font-medium">{item.trinket.maxAdrenaline}</span> adrenaline
+                    </span>
+                  )}
+                </div>
+                {item.trinket.effectName && (
+                  <p className="text-sm text-amber-300 font-medium">{item.trinket.effectName}</p>
+                )}
+                {item.trinket.description && (
+                  <p className="text-xs text-zinc-400 mt-1">{item.trinket.description}</p>
+                )}
+                {(item.trinket.effectLines.length > 0 ||
+                  item.trinket.blockAdrenaline != null ||
+                  item.trinket.perfectBlockAdrenaline != null) && (
+                  <div className="space-y-0 mt-3">
+                    {item.trinket.effectLines.map((line, i) => {
+                      const idx = line.lastIndexOf(":");
+                      const label = idx > 0 ? line.slice(0, idx).trim() : line;
+                      const value = idx > 0 ? line.slice(idx + 1).trim() : "";
+                      return (
+                        <div key={i} className="flex items-center justify-between py-1.5 border-b border-zinc-800/30">
+                          <span className="text-xs text-zinc-500">{label}</span>
+                          {value && <span className="text-xs text-amber-400 font-medium">{value}</span>}
+                        </div>
+                      );
+                    })}
+                    {item.trinket.blockAdrenaline != null && (
+                      <div className="flex items-center justify-between py-1.5 border-b border-zinc-800/30">
+                        <span className="text-xs text-zinc-500">Adrenaline per block</span>
+                        <span className="text-xs text-zinc-200 font-medium">{item.trinket.blockAdrenaline}</span>
+                      </div>
+                    )}
+                    {item.trinket.perfectBlockAdrenaline != null && (
+                      <div className="flex items-center justify-between py-1.5 border-b border-zinc-800/30">
+                        <span className="text-xs text-zinc-500">Adrenaline per parry</span>
+                        <span className="text-xs text-zinc-200 font-medium">{item.trinket.perfectBlockAdrenaline}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Stats with level tabs */}
             {displayStats.length > 0 && (
               <div className="glass rounded-xl p-5 border border-zinc-800/50">
