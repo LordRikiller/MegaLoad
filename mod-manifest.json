@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-10T08:38:26Z",
+  "updated_at": "2026-12-10T08:38:47Z",
   "mods": [
     {
       "name": "MegaHoe",
@@ -180,8 +180,8 @@
     },
     {
       "name": "MegaMates",
-      "version": "1.0.45",
-      "download_url": "https://github.com/LordRikiller/MegaMates/releases/download/v1.0.45/MegaMates.dll",
+      "version": "1.0.46",
+      "download_url": "https://github.com/LordRikiller/MegaMates/releases/download/v1.0.46/MegaMates.dll",
       "dll_name": "MegaMates.dll",
       "plugin_folder": "MegaMates",
       "description": "Your other characters join you as NPC mates. They set out from the starter runes, then follow you like a tame or guard your base, fighting with whatever the alt last wore and carried at its item levels: full Eitr armour = staffs picked by the enemy's weaknesses (Staff of Protection shields you, Dead Raiser/Spirit Caller keep 1 skeleton + 1 spirit up), some Eitr armour = staffs and weapons in turn, none = main/off hand or two-hander plus bow or crossbow at range (reads the MegaQoL/MiniQoL equipment panel slots). 350 health, unlimited stamina and Eitr, endless ammo, block and parry, heal on player health ticks, drink a health mead when low and copy every mead you drink. They match your speed, come through portals, hold fast on your ship, open and close doors, never damage player builds, and only take player damage with PvP on. They use and raise the alt's real skills (written back to the alt's save) and drop nothing when they fall: back at the runes 30 s later. F12 = duty roster (up to 3 on duty), E on a mate = follow / guard base, Shift+E = roster. Install on the server and every client.",
