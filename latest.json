@@ -1,11 +1,11 @@
 {
-  "version": "1.28.4",
-  "notes": "Valheim Data now shows what every trinket does. Each trinket page has an Adrenaline Effect card naming the effect that fires when your adrenaline bar fills, and what it gives you (Neckstabber: faster health regen, cheaper running and attacking, and an instant boost to health and armour). Also picks up the Deep North biome fixes: Kale, Oats, Poteitr, Mork blobs, frost trolls and frozen greydwarfs now list the right biome, and the biome skeletons sit in their own biomes.",
-  "pub_date": "2026-12-05T01:22:23.670Z",
+  "version": "1.28.5",
+  "notes": "Adding an item to an existing MegaList is quicker now: the Add to MegaList pop-up has a search box above your lists. Type any part of a list's name (capitals don't matter) to narrow them down; Enter picks the top match and Enter again adds to it.",
+  "pub_date": "2026-12-11T22:23:49.172Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOU0vQTF2M3dZbGpnaUFDWmxrNHBydTF3RTE2WS93b0REVzQwYVAvajRrNDBBd1ZrN21VSlB1TU4rVldIZWV1eEdmTGhQWmMvWEMrWTZoWHYyeElZM3dvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDMzNzI2CWZpbGU6TWVnYUxvYWRfMS4yOC40X3g2NC1zZXR1cC5uc2lzLnppcApWUXV2Q2lhY3B1TlNJU2lOVlBTaWtXNC90amFMZTkwTGx3SmwzaGd5WkNEcWlGbXVlekl1QWRqRWtRWGtEUk85VnNLcDdNNURWOHBiWGpPYjVYeGlCUT09Cg==",
-      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.28.4/MegaLoad_1.28.4_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUtiSU5ySmhrbkRlWTVhN0haNDZxdWh2WGhLbWJycDBSR3FOdHJNWE5QbnY5bG9YU1NwODFsdDloZ0hOU1hvbEtmMDM0ZS9XaEhPVFAzUHEzejBFQndVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDI3NzYyCWZpbGU6TWVnYUxvYWRfMS4yOC41X3g2NC1zZXR1cC5uc2lzLnppcAozbHIzY2FoblJjUC9aSDJkOGRNNUQ5MllwRUZHczNEK2kzRE5jUk9rdFh3ZnY2SmM2VldjQVZPNjVMM0tIQk1ZM0I4UUlsamtSekFhYWsrRHhNNEVEQT09Cg==",
+      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.28.5/MegaLoad_1.28.5_x64-setup.nsis.zip"
     }
   }
 }
