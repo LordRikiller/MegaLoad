@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { X, ListChecks, Plus, ShoppingCart, Hammer } from "lucide-react";
+import { X, ListChecks, Plus, ShoppingCart, Hammer, Search } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useMegaListStore, isLiveList } from "../../stores/megaListStore";
 import type { MegaListFilterSnapshot } from "../../types/megaList";
@@ -40,6 +40,16 @@ export function ExportToListModal({ open, onClose, itemIds, filterSnapshot, mate
   const [name, setName] = useState("");
   const [selectedListId, setSelectedListId] = useState<string>("");
   const [contentMode, setContentMode] = useState<"items" | "materials">("items");
+  const [listQuery, setListQuery] = useState("");
+  // Newest-touched first, then narrowed by the search box (case-insensitive on name).
+  const sortedLists = useMemo(
+    () => lists.slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [lists],
+  );
+  const filteredLists = useMemo(() => {
+    const q = listQuery.trim().toLowerCase();
+    return q ? sortedLists.filter((l) => l.name.toLowerCase().includes(q)) : sortedLists;
+  }, [sortedLists, listQuery]);
 
   if (!open) return null;
 
@@ -51,6 +61,7 @@ export function ExportToListModal({ open, onClose, itemIds, filterSnapshot, mate
     setSelectedListId("");
     setMode("new");
     setContentMode("items");
+    setListQuery("");
     onClose();
   };
 
@@ -177,14 +188,38 @@ export function ExportToListModal({ open, onClose, itemIds, filterSnapshot, mate
               />
             </div>
           ) : (
-            <div className="max-h-60 overflow-y-auto space-y-1">
-              {lists.length === 0 ? (
-                <p className="text-xs text-zinc-500 italic">No lists yet — create a new one.</p>
-              ) : (
-                lists
-                  .slice()
-                  .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-                  .map((l) => (
+            <div className="space-y-2">
+              {lists.length > 0 && (
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                  <input
+                    autoFocus
+                    value={listQuery}
+                    onChange={(e) => {
+                      const q = e.target.value;
+                      setListQuery(q);
+                      // Drop a selection the new search hides, so "Add to list" never targets a list you can't see.
+                      const sel = lists.find((l) => l.id === selectedListId);
+                      if (sel && !sel.name.toLowerCase().includes(q.trim().toLowerCase())) setSelectedListId("");
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      // Enter picks the top match; Enter again (with a visible selection) adds to it.
+                      if (selectedListId && filteredLists.some((l) => l.id === selectedListId)) commit();
+                      else if (filteredLists.length > 0) setSelectedListId(filteredLists[0].id);
+                    }}
+                    placeholder="Search lists…"
+                    className="w-full bg-zinc-900/60 border border-zinc-800 rounded-md pl-9 pr-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-brand-500/40"
+                  />
+                </div>
+              )}
+              <div className="max-h-60 overflow-y-auto space-y-1">
+                {lists.length === 0 ? (
+                  <p className="text-xs text-zinc-500 italic">No lists yet — create a new one.</p>
+                ) : filteredLists.length === 0 ? (
+                  <p className="text-xs text-zinc-500 italic">No lists match "{listQuery.trim()}".</p>
+                ) : (
+                  filteredLists.map((l) => (
                     <button
                       key={l.id}
                       onClick={() => setSelectedListId(l.id)}
@@ -199,7 +234,8 @@ export function ExportToListModal({ open, onClose, itemIds, filterSnapshot, mate
                       <span className="text-zinc-500 shrink-0 ml-2">{l.items.length}</span>
                     </button>
                   ))
-              )}
+                )}
+              </div>
             </div>
           )}
         </div>
