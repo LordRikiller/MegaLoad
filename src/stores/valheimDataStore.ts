@@ -5,7 +5,8 @@ import { getValheimMeta, replaceValheimMeta, facetValuesOf, type Facet, type Val
 
 export type SortOption = "name-asc" | "name-desc" | "tier-asc" | "tier-desc" | "biome-grouped";
 export type ViewMode = "grid" | "table";
-export type TableSortKey = "name" | "type" | "subcategory" | "biome" | "from" | "found";
+// `field:<name>` sorts by a live-meta facet column (Comfort → "field:comfort").
+export type TableSortKey = "name" | "type" | "subcategory" | "biome" | "from" | "found" | `field:${string}`;
 export type TableSortDir = "asc" | "desc";
 
 // ── Vendor Data ──────────────────────────────────────────────

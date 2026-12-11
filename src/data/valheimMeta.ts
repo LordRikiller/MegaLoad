@@ -20,6 +20,16 @@ export interface FacetValue {
   hint?: string;
 }
 
+/** An extra table column shown while its facet has a selection (Comfort →
+ *  Comfort, Group). Optional and additive: older clients ignore it. */
+export interface FacetColumn {
+  field: string;      // item field to show (number or string)
+  label: string;      // column header
+  width?: number;     // px
+  flagField?: string; // boolean item field — rows where it is true get a ★
+  flagHint?: string;  // tooltip for the ★
+}
+
 /** A filter group. Matches items whose `field` (string or string[]) holds any
  *  selected value; separate facets combine with AND. */
 export interface Facet {
@@ -27,6 +37,7 @@ export interface Facet {
   title: string;
   field: string;
   values: FacetValue[];
+  columns?: FacetColumn[];
 }
 
 export interface MetaConversion {

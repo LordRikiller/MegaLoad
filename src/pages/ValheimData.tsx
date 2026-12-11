@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
@@ -98,6 +98,7 @@ import {
   type TableSortKey,
 } from "../stores/valheimDataStore";
 import { VALHEIM_ITEMS, type ValheimItem, type ItemType, itemMap, tokenMap } from "../data/valheim-items";
+import type { FacetColumn } from "../data/valheimMeta";
 import { MEAD_EFFECTS } from "../data/mead-effects";
 import { usePlayerDataStore } from "../stores/playerDataStore";
 import { ItemIcon } from "../components/ui/ItemIcon";
@@ -703,6 +704,8 @@ export function ValheimData() {
   const facets = getFacets();
   const facetCounts = getFacetCounts(query, activeTypes, activeBiomes, activeStations);
   const facetSelectionCount = Object.values(activeFacets).reduce((n, v) => n + v.length, 0);
+  // Extra columns a ticked facet brings with it (Comfort → Comfort, Group).
+  const facetColumns = facets.filter((f) => (activeFacets[f.id] || []).length > 0).flatMap((f) => f.columns || []);
   // Baits etc. only join the materials rollups when their Activity is ticked.
   const rollupTags = activeFacetTags(activeFacets);
   const totalMatching = items.length;
@@ -1554,7 +1557,7 @@ export function ValheimData() {
               <p className="text-zinc-500">No items found</p>
             </div>
           ) : viewMode === "table" ? (
-            <ItemTable items={items} tableSortKey={tableSortKey} tableSortDir={tableSortDir} onSort={setTableSort} onSelect={selectItem} knownPrefabs={pageKnownPrefabs} hasCharacter={!!pageCharacter} />
+            <ItemTable items={items} extraColumns={facetColumns} tableSortKey={tableSortKey} tableSortDir={tableSortDir} onSort={setTableSort} onSelect={selectItem} knownPrefabs={pageKnownPrefabs} hasCharacter={!!pageCharacter} />
           ) : (
             <div className="space-y-6">
               {groupedItems.map(({ key, label, icon: GIcon, colorClass, items: groupItems }) => (
@@ -1607,6 +1610,20 @@ export function ValheimData() {
                                 ) : null;
                               })()}
                             </div>
+                            {facetColumns.length > 0 && (
+                              <div className="flex flex-wrap gap-x-2 mt-0.5 text-[10px] text-amber-300/90">
+                                {facetColumns.map((c) => {
+                                  const v = facetColumnValue(item, c);
+                                  if (v === null) return null;
+                                  const flagged = facetColumnFlagged(item, c);
+                                  return (
+                                    <span key={c.field} title={flagged ? c.flagHint : undefined}>
+                                      {c.label} {v}{flagged && " ★"}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
                             {item.biomes.length > 0 && (
                               <div className="flex flex-wrap gap-1 mt-1">
                                 {item.biomes.map((b) => (
@@ -1676,7 +1693,22 @@ const TABLE_COLUMNS: { key: TableSortKey; label: string; className: string }[] =
   { key: "found", label: "Found", className: "w-[60px] text-center" },
 ];
 
+/** A facet column's display value for an item, or null when it has none. */
+function facetColumnValue(item: ValheimItem, col: FacetColumn): string | null {
+  const v = (item as unknown as Record<string, unknown>)[col.field];
+  if (typeof v === "number" || (typeof v === "string" && v)) return String(v);
+  return null;
+}
+
+function facetColumnFlagged(item: ValheimItem, col: FacetColumn): boolean {
+  return !!col.flagField && (item as unknown as Record<string, unknown>)[col.flagField] === true;
+}
+
 function tableSortValue(item: ValheimItem, key: TableSortKey, knownPrefabs: Set<string>): string | number {
+  if (key.startsWith("field:")) {
+    const v = (item as unknown as Record<string, unknown>)[key.slice(6)];
+    return typeof v === "number" ? v : typeof v === "string" ? v.toLowerCase() : -1;
+  }
   switch (key) {
     case "name": return item.name.toLowerCase();
     case "type": return item.type;
@@ -1692,10 +1724,12 @@ function tableSortValue(item: ValheimItem, key: TableSortKey, knownPrefabs: Set<
       return knownPrefabs.has(item.id) ? 0 : 1;
     }
   }
+  return "";
 }
 
 function ItemTable({
   items,
+  extraColumns,
   tableSortKey,
   tableSortDir,
   onSort,
@@ -1704,6 +1738,7 @@ function ItemTable({
   hasCharacter,
 }: {
   items: ValheimItem[];
+  extraColumns: FacetColumn[];
   tableSortKey: TableSortKey;
   tableSortDir: "asc" | "desc";
   onSort: (key: TableSortKey) => void;
@@ -1711,18 +1746,33 @@ function ItemTable({
   knownPrefabs: Set<string>;
   hasCharacter: boolean;
 }) {
+  // A facet column's sort stops applying once its facet is unticked.
+  const sortKey: TableSortKey =
+    tableSortKey.startsWith("field:") && !extraColumns.some((c) => `field:${c.field}` === tableSortKey) ? "name" : tableSortKey;
   const sorted = useMemo(() => {
     const arr = [...items];
     arr.sort((a, b) => {
-      const va = tableSortValue(a, tableSortKey, knownPrefabs);
-      const vb = tableSortValue(b, tableSortKey, knownPrefabs);
+      const va = tableSortValue(a, sortKey, knownPrefabs);
+      const vb = tableSortValue(b, sortKey, knownPrefabs);
       let cmp = 0;
       if (typeof va === "number" && typeof vb === "number") cmp = va - vb;
       else cmp = String(va).localeCompare(String(vb));
       return tableSortDir === "desc" ? -cmp : cmp;
     });
     return arr;
-  }, [items, tableSortKey, tableSortDir, knownPrefabs]);
+  }, [items, sortKey, tableSortDir, knownPrefabs]);
+
+  // Facet columns sit right after Name; the built-in ones follow.
+  const headerColumns: { key: TableSortKey; label: string; className: string; style?: CSSProperties }[] = [
+    TABLE_COLUMNS[0],
+    ...extraColumns.map((c) => ({
+      key: `field:${c.field}` as TableSortKey,
+      label: c.label,
+      className: "shrink-0",
+      style: { width: c.width ?? 80 },
+    })),
+    ...TABLE_COLUMNS.slice(1),
+  ];
 
   return (
     <div className="rounded-xl border border-zinc-800/50">
@@ -1730,18 +1780,19 @@ function ItemTable({
       <div className="flex items-center gap-0 bg-zinc-900/95 backdrop-blur-sm border-b border-zinc-800/50 sticky top-0 z-10 rounded-t-xl">
         {/* Icon spacer */}
         <div className="w-[44px] shrink-0" />
-        {TABLE_COLUMNS.map((col) => (
+        {headerColumns.map((col) => (
           <button
             key={col.key}
             onClick={() => onSort(col.key)}
+            style={col.style}
             className={cn(
               "flex items-center gap-1 px-2 py-2 text-[11px] font-semibold uppercase tracking-wider transition-colors select-none",
               col.className,
-              tableSortKey === col.key ? "text-brand-400" : "text-zinc-500 hover:text-zinc-300"
+              sortKey === col.key ? "text-brand-400" : "text-zinc-500 hover:text-zinc-300"
             )}
           >
             {col.label}
-            {tableSortKey === col.key ? (
+            {sortKey === col.key ? (
               <ChevronUp className={cn("w-3 h-3 transition-transform", tableSortDir === "desc" && "rotate-180")} />
             ) : (
               <ChevronsUpDown className="w-3 h-3 opacity-40" />
@@ -1773,6 +1824,22 @@ function ItemTable({
                 title={`Copy "${item.name}"`}
               />
             </div>
+            {/* Facet columns (Comfort, Group) */}
+            {extraColumns.map((c) => {
+              const v = facetColumnValue(item, c);
+              const flagged = facetColumnFlagged(item, c);
+              return (
+                <div
+                  key={c.field}
+                  className="px-2 shrink-0 text-[11px] text-amber-300/90 truncate"
+                  style={{ width: c.width ?? 80 }}
+                  title={flagged ? c.flagHint : undefined}
+                >
+                  {v ?? <span className="text-zinc-700">—</span>}
+                  {flagged && <span className="text-amber-400"> ★</span>}
+                </div>
+              );
+            })}
             {/* Type */}
             <div className={cn("px-2 text-[11px] text-zinc-500", TABLE_COLUMNS[1].className)}>
               {item.type === "BuildPiece" ? "Build" : item.type}

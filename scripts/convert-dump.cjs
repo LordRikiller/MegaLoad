@@ -3848,6 +3848,52 @@ for (const e of converted) {
 }
 console.log(`Item classes: ${classCounts.Raw} raw, ${classCounts.Crafted} crafted, ${classCounts.Item} item · food ${JSON.stringify(foodCounts)} · ${craftAmounts} recipes yield >1 · ${producedBys} factory outputs linked`);
 
+// ── Comfort ─────────────────────────────────────────────────
+// Piece.m_comfort / m_comfortGroup, straight off the dump's pieces. How the game
+// adds them up (SE_Rested.CalculateComfortLevel + PieceComfortSort, 1.0 IL):
+// nearby comfort pieces are sorted by group, then comfort highest-first, and only
+// the FIRST of each group is added — your best chair counts, a second chair adds
+// nothing. Ungrouped pieces (ComfortGroup.None: Maypole, Yule Tree) each add,
+// once per distinct piece. Placed meads carry comfort 1 in the Chair group in the
+// game data, so they show here too. Tags every entry whose prefab is a comfort
+// piece (the item form of a mead shares the placed piece's prefab).
+const COMFORT_UNGROUPED = "Ungrouped";
+const comfortPieceByPrefab = new Map(pieces.filter((p) => p.comfort > 0).map((p) => [p.prefab, p]));
+const comfortGroupMax = {};
+const comfortGroupTop = {};
+for (const e of converted) {
+  const p = comfortPieceByPrefab.get(e.id);
+  if (!p) continue;
+  const group = p.comfortGroup && p.comfortGroup !== "None" ? p.comfortGroup : COMFORT_UNGROUPED;
+  e.comfort = p.comfort;
+  e.comfortGroup = group;
+  e.comfortFacet = ["Any", group];
+  if (group === COMFORT_UNGROUPED) continue;
+  if (p.comfort > (comfortGroupMax[group] || 0)) {
+    comfortGroupMax[group] = p.comfort;
+    comfortGroupTop[group] = [];
+  }
+  if (p.comfort === comfortGroupMax[group]) comfortGroupTop[group].push(e.name);
+}
+let comfortCount = 0;
+for (const e of converted) {
+  if (!e.comfort) continue;
+  comfortCount++;
+  if (e.comfortGroup !== COMFORT_UNGROUPED && e.comfort === comfortGroupMax[e.comfortGroup]) e.comfortBest = true;
+}
+// Filter values: every group the data has, best-comfort groups first.
+const comfortGroupValues = Object.keys(comfortGroupMax)
+  .sort((a, b) => comfortGroupMax[b] - comfortGroupMax[a] || a.localeCompare(b))
+  .map((g) => {
+    const top = [...new Set(comfortGroupTop[g])].sort();
+    const names = top.length > 3 ? `${top.slice(0, 3).join(", ")} +${top.length - 3} more` : top.join(", ");
+    return { value: g, label: g, hint: `Only your best ${g} piece counts. Top: ${names} (${comfortGroupMax[g]})` };
+  });
+if (converted.some((e) => e.comfortGroup === COMFORT_UNGROUPED)) {
+  comfortGroupValues.push({ value: COMFORT_UNGROUPED, label: COMFORT_UNGROUPED, hint: "No group: each different piece adds its comfort (two Maypoles still count once)" });
+}
+console.log(`Comfort: ${comfortCount} entries tagged from ${comfortPieceByPrefab.size} comfort pieces · groups ${JSON.stringify(comfortGroupMax)}`);
+
 // ── Live meta: filters, rollup rules, factory tables ────────
 // Published beside the items as /data/valheim-meta.json so a new filter or a
 // corrected factory table reaches MegaLoad and MegaApp without an app release.
@@ -3886,6 +3932,20 @@ const FACETS = [
     id: "activity", title: "Activity", field: "tags",
     values: [
       { value: "Fishing", label: "Fishing", color: "#38bdf8", hint: "Rod, baits and every fish" },
+    ],
+  },
+  {
+    // Comfort pieces, filterable as a whole ("Any") or by comfort group. While a
+    // value is ticked the table grows Comfort + Group columns (MegaLoad 1.28.6+;
+    // older clients get the filter, not the columns).
+    id: "comfort", title: "Comfort", field: "comfortFacet",
+    values: [
+      { value: "Any", label: "All comfort pieces", color: "#fcd34d", hint: "Everything that adds to Rested. Only the best piece in each comfort group counts" },
+      ...comfortGroupValues,
+    ],
+    columns: [
+      { field: "comfort", label: "Comfort", width: 72 },
+      { field: "comfortGroup", label: "Group", width: 110, flagField: "comfortBest", flagHint: "Highest comfort in its group. Only the best piece of each group counts towards Rested" },
     ],
   },
 ];
@@ -4086,7 +4146,11 @@ export interface ValheimItem {
   vendors?: VendorOffer[]; // Sold by a trader — read off the NPC's Trader component (MegaDataExtractor 1.13.0+); the stores derive each vendor's stock from this
   storageSlots?: number; // Containers only — inventory slots (e.g. Barrel = 12)
   storageGrid?: string;  // Containers only — the slot grid, e.g. "6x2"
-  wikiUrl: string;      // Verified wiki URL (empty if no page exists)
+  comfort?: number;      // Comfort pieces only — Piece.m_comfort (Dragon Bed 2, Raven Throne 3)
+  comfortGroup?: string; // Piece.m_comfortGroup ("Bed", "Chair"...), "Ungrouped" for None
+  comfortBest?: boolean; // Highest comfort in its group — the one that counts in-game
+  comfortFacet?: string[]; // ["Any", group] — drives the Comfort filter
+  wikiUrl: string;     // Verified wiki URL (empty if no page exists)
   wikiGroup: string;    // Wiki group page name (empty if item has its own page)
   setEffect?: SetEffect | null; // Armor only — set bonus mechanics on the chest piece
   trinket?: TrinketEffect; // Trinkets only — what fires when the adrenaline bar fills

@@ -5,7 +5,7 @@ import type { ValheimMeta } from "./valheimMeta";
 
 export const BUNDLED_VALHEIM_META: ValheimMeta = {
   "schema": 1,
-  "generated": "2026-12-05T01:18:02.419Z",
+  "generated": "2026-12-11T22:22:01.887Z",
   "facets": [
     {
       "id": "itemClass",
@@ -115,6 +115,93 @@ export const BUNDLED_VALHEIM_META: ValheimMeta = {
           "label": "Fishing",
           "color": "#38bdf8",
           "hint": "Rod, baits and every fish"
+        }
+      ]
+    },
+    {
+      "id": "comfort",
+      "title": "Comfort",
+      "field": "comfortFacet",
+      "values": [
+        {
+          "value": "Any",
+          "label": "All comfort pieces",
+          "color": "#fcd34d",
+          "hint": "Everything that adds to Rested. Only the best piece in each comfort group counts"
+        },
+        {
+          "value": "Chair",
+          "label": "Chair",
+          "hint": "Only your best Chair piece counts. Top: Antler Throne, Black Marble Throne, Bone Throne +2 more (3)"
+        },
+        {
+          "value": "Banner",
+          "label": "Banner",
+          "hint": "Only your best Banner piece counts. Top: Blue Jute Curtain, Blue Jute Drapes, Red Jute Curtain (2)"
+        },
+        {
+          "value": "Bed",
+          "label": "Bed",
+          "hint": "Only your best Bed piece counts. Top: Dragon Bed (2)"
+        },
+        {
+          "value": "Carpet",
+          "label": "Carpet",
+          "hint": "Only your best Carpet piece counts. Top: Bearskin Rug, Lox Rug, Moose Hide Carpet +1 more (2)"
+        },
+        {
+          "value": "Fire",
+          "label": "Fire",
+          "hint": "Only your best Fire piece counts. Top: Hearth (2)"
+        },
+        {
+          "value": "Lantern",
+          "label": "Lantern",
+          "hint": "Only your best Lantern piece counts. Top: Jack-o-turnip, Lava Lantern, Snow Lantern (2)"
+        },
+        {
+          "value": "Leisure",
+          "label": "Leisure",
+          "hint": "Only your best Leisure piece counts. Top: Hot Tub (2)"
+        },
+        {
+          "value": "Table",
+          "label": "Table",
+          "hint": "Only your best Table piece counts. Top: Long Carved Table, Long Heavy Table, Round Table (2)"
+        },
+        {
+          "value": "Decor",
+          "label": "Decor",
+          "hint": "Only your best Decor piece counts. Top: Asksvin Skeleton, Large Green Pot, Medium Green Pot +1 more (1)"
+        },
+        {
+          "value": "Display",
+          "label": "Display",
+          "hint": "Only your best Display piece counts. Top: Armour Stand, Item Stand (1)"
+        },
+        {
+          "value": "Garland",
+          "label": "Garland",
+          "hint": "Only your best Garland piece counts. Top: Fey Lights, Flower Garland, Mistletoe +2 more (1)"
+        },
+        {
+          "value": "Ungrouped",
+          "label": "Ungrouped",
+          "hint": "No group: each different piece adds its comfort (two Maypoles still count once)"
+        }
+      ],
+      "columns": [
+        {
+          "field": "comfort",
+          "label": "Comfort",
+          "width": 72
+        },
+        {
+          "field": "comfortGroup",
+          "label": "Group",
+          "width": 110,
+          "flagField": "comfortBest",
+          "flagHint": "Highest comfort in its group. Only the best piece of each group counts towards Rested"
         }
       ]
     }
