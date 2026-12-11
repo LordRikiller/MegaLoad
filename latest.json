@@ -1,11 +1,11 @@
 {
-  "version": "1.28.5",
-  "notes": "Adding an item to an existing MegaList is quicker now: the Add to MegaList pop-up has a search box above your lists. Type any part of a list's name (capitals don't matter) to narrow them down; Enter picks the top match and Enter again adds to it.",
-  "pub_date": "2026-12-11T22:23:49.172Z",
+  "version": "1.28.6",
+  "notes": "Valheim Data has a Comfort filter: tick All comfort pieces or one comfort group (Bed, Chair, Fire...) and the table shows each piece's Comfort and Group, with a star on the best piece in each group, the only one that counts towards Rested. Values come straight from the game data.",
+  "pub_date": "2026-12-11T22:28:02.314Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUtiSU5ySmhrbkRlWTVhN0haNDZxdWh2WGhLbWJycDBSR3FOdHJNWE5QbnY5bG9YU1NwODFsdDloZ0hOU1hvbEtmMDM0ZS9XaEhPVFAzUHEzejBFQndVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDI3NzYyCWZpbGU6TWVnYUxvYWRfMS4yOC41X3g2NC1zZXR1cC5uc2lzLnppcAozbHIzY2FoblJjUC9aSDJkOGRNNUQ5MllwRUZHczNEK2kzRE5jUk9rdFh3ZnY2SmM2VldjQVZPNjVMM0tIQk1ZM0I4UUlsamtSekFhYWsrRHhNNEVEQT09Cg==",
-      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.28.5/MegaLoad_1.28.5_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUZXZWtTNEFRbm5pQkl4T3Q4N3FoMDhaOThOdWhla1k0VXB5YnV3RXZBU1grTHdlb242SG9BNWVaMHFxSCtZYTJRYnNJR1h1bit2aWZMaE9jYnN6VXdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDI4MDY5CWZpbGU6TWVnYUxvYWRfMS4yOC42X3g2NC1zZXR1cC5uc2lzLnppcApyQkVIMXFCTjM2ejBXSFppNjRVVXhWcW4wSDhJQkNueEE4NkNTeGhFbmdsUHZxdzFHZEZuRzBRS2tmUHJsVGNtbzgyMWRsVXJuN2UvS1hJN3pDV2dCdz09Cg==",
+      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.28.6/MegaLoad_1.28.6_x64-setup.nsis.zip"
     }
   }
 }
