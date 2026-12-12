@@ -7,6 +7,7 @@ import type { CharacterData, InventoryItem, StatBlock } from "./tauri-api";
 import { BOSS_TROPHY_IDS } from "./forsaken";
 import { itemMap, tokenMap, VALHEIM_ITEMS, type ValheimItem } from "../data/valheim-items";
 import { BIOME_ORDER } from "../stores/valheimDataStore";
+import { TROPHY_RARITY } from "../data/trophy-rarity";
 
 /** Indices into the 1.0 PlayerStatType array (ApiDump of assembly_valheim, Count = 205). */
 export const STAT = {
@@ -222,15 +223,27 @@ export function trophyChances(enemies: Record<string, EnemyInfo>): Map<string, n
   return m;
 }
 
-/** The rarest trophy owned: lowest drop chance (boss trophies are guaranteed, so never "rare"), then latest biome. */
-export function rarestTrophy(c: CharacterData, enemies: Record<string, EnemyInfo>): { id: string; name: string; chance?: number } | undefined {
+/**
+ * The rarest trophy owned: expected kills to see it drop (1 / drop chance) x how rarely the creature
+ * turns up at all (TROPHY_RARITY, from the wiki's spawn notes), latest biome breaking ties. Boss and
+ * miniboss trophies are guaranteed drops, so they never count as rare.
+ */
+export function trophyRarity(id: string, chances: Map<string, number>): { score: number; chance?: number; note?: string } {
+  const r = TROPHY_RARITY[id];
+  const chance = chances.get(id) ?? r?.chance;
+  if (chance == null || chance >= 1) return { score: 0, chance };
+  return { score: (1 / chance) * (r?.encounter ?? 1), chance, note: r?.note };
+}
+
+export function rarestTrophy(c: CharacterData, enemies: Record<string, EnemyInfo>): { id: string; name: string; chance?: number; note?: string } | undefined {
   const chances = trophyChances(enemies);
   const biomeRank = (it?: ValheimItem) => Math.max(-1, ...(it?.biomes ?? []).map((b) => BIOME_ORDER.indexOf(b as (typeof BIOME_ORDER)[number])));
-  const owned = c.trophies.filter((t) => !BOSS_TROPHY_IDS.has(t));
-  const scored = owned.map((id) => ({ id, it: itemMap.get(id), chance: chances.get(id) ?? 1 }))
-    .sort((a, b) => a.chance - b.chance || biomeRank(b.it) - biomeRank(a.it) || a.id.localeCompare(b.id));
+  const scored = c.trophies.filter((t) => !BOSS_TROPHY_IDS.has(t))
+    .map((id) => ({ id, it: itemMap.get(id), ...trophyRarity(id, chances) }))
+    .filter((t) => t.score > 0)
+    .sort((a, b) => b.score - a.score || biomeRank(b.it) - biomeRank(a.it) || a.id.localeCompare(b.id));
   const top = scored[0];
-  return top ? { id: top.id, name: top.it?.name ?? top.id, chance: chances.get(top.id) } : undefined;
+  return top ? { id: top.id, name: top.it?.name ?? top.id, chance: top.chance, note: top.note } : undefined;
 }
 
 /** World played longest (knownWorlds values are seconds played). */

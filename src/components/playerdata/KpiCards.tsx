@@ -44,7 +44,7 @@ export function KpiCards({ character: c, enemies }: { character: CharacterData; 
       { label: "Trophies", value: String(c.trophies.length), of: `/ ${TOTAL_TROPHY_COUNT}`, color: "#facc15",
         img: rare ? `/icons/${rare.id}.png` : "/icons/TrophyDeer.png", meter: TOTAL_TROPHY_COUNT ? c.trophies.length / TOTAL_TROPHY_COUNT : 0,
         sub: rare ? `Rarest: ${rare.name.replace(/ Trophy$/, "")}` : undefined,
-        title: rare ? `Rarest: ${rare.name}${rare.chance != null ? ` (${Math.round(rare.chance * 100)}% drop)` : ""}` : undefined },
+        title: rare ? `Rarest: ${rare.name}${rare.chance != null ? ` (${Math.round(rare.chance * 100)}% drop${rare.note ? `, ${rare.note}` : ""})` : ""}` : undefined },
       { label: "Worlds", value: fmt(c.world_count), img: "/icons/portal_stone.png", color: "#34d399", sub: world },
     ];
   }, [c, enemies]);

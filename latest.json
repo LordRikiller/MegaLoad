@@ -1,11 +1,11 @@
 {
-  "version": "1.29.1",
-  "notes": "Player Data: your character now wears their equipped gear, drawn from the game's own armour models - helmets, chest, legs, capes and belts, with helmets hiding or swapping hair and beards exactly as in game (Gear / Appearance toggle on the portrait). Achievements with a checklist (The Trophy Collector, The Hunter, every boss set, all foods, all pieces...) now open on click to show what's done and what's still missing.",
-  "pub_date": "2026-12-12T05:54:10.000Z",
+  "version": "1.29.2",
+  "notes": "Player Data: the Trophies card's 'rarest trophy' now weighs how rarely you meet the creature, not just its drop chance (night-only Wraiths and Viles, mountain-peak Stone Golems, very rare Morgen...). Twelve newer trophies that were missing a drop chance now have one. Hover the card to see why it's rare.",
+  "pub_date": "2026-12-12T07:41:20.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUszKzBjSkVQcmxNbVdsSkxvd2tSRUE0VktiTURBOUZBYUV3bVVqNEVhRFBhOVdheWdVeTQzd0Z0bTVVekVGeHpZU016UkZFenNxUEJtNkxmOTVHN3dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDU0ODM1CWZpbGU6TWVnYUxvYWRfMS4yOS4xX3g2NC1zZXR1cC5uc2lzLnppcAo3cU5UcFNwNldIL0YwaGI1YmJoR0NVelE1MkQyaUNSRmJ0RjdDY1krQldKSHd0cU1ocG9wUHR6NU5WeGZpdHJmajYwcVhsYmp3N2liWW1XY0xqT2RCdz09Cg==",
-      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.29.1/MegaLoad_1.29.1_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUNYY3ppWTJybXFwN3pZZDdZYWpEZUtJdUZDRXNvdCtZM2RNLzNMTVY1ZkxXVGFWenBPS25jY1VZVnZwbE8wZ2MzanQwaEZwaElCeGxkeWZMdTJaL3d3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDYxMjY3CWZpbGU6TWVnYUxvYWRfMS4yOS4yX3g2NC1zZXR1cC5uc2lzLnppcApzdCtiY2I5ZVllTTNBRVM0MXlOWW82U3NDSThqaHNMV040VzFZZkkzNEJST25raEo2SDZHSXBsbTVtY3hxS1JpQ0JjMmxiVk11anN3S1FiR011Q01EZz09Cg==",
+      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.29.2/MegaLoad_1.29.2_x64-setup.nsis.zip"
     }
   }
 }
