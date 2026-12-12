@@ -173,6 +173,31 @@ export function topTokens(rec: Record<string, number>, enemies: Record<string, E
   });
 }
 
+// Hoe and cultivator work counts as "pieces placed" in the save, but isn't building: levelling,
+// raising, paving, paths, cultivating and replanting (Milord, 2026-12-12: "only show actual build
+// pieces rather than terrain modifications"). Crops and saplings aren't build pieces at all.
+const TERRAIN = /levelground|level_ground|raise|pavedroad|paved|_path|pathen|cultivat|replant|dig/i;
+
+/** A real build piece (in the build-piece data, and not a terrain tool's work). */
+export function isBuildPiece(token: string): boolean {
+  if (TERRAIN.test(token)) return false;
+  const it = tokenItem(token);
+  return !!it && it.type === "BuildPiece" && !TERRAIN.test(it.id);
+}
+
+/** Only the real build pieces of a pieces-placed record. */
+export function buildPiecesOnly(rec: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(rec)) if (isBuildPiece(k)) out[k] = v;
+  return out;
+}
+
+/** The build piece placed most (for the Builds card), or null. */
+export function mostBuiltPiece(c: CharacterData): Ranked | null {
+  const top = topTokens(buildPiecesOnly(blockOf(c, 0).pieces_placed), {}, 1);
+  return top.length > 0 ? top[0] : null;
+}
+
 /** Boss order and the kill token / trophy for each (the 8th, Kall, has no trophy). */
 export const BOSSES: { token: string; name: string; trophy?: string; achievement: string }[] = [
   { token: "$enemy_eikthyr", name: "Eikthyr", trophy: "TrophyEikthyr", achievement: "Boss1Eikthyr" },

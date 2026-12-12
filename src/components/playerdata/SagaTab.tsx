@@ -3,7 +3,7 @@ import type { StatBlock } from "../../lib/tauri-api";
 import {
   achievementIcon, blockHasData, evaluateAchievements, stat, STAT, topKills, topTokens,
   type AchievementDef, type EnemyInfo,
-} from "../../lib/playerStats";
+ buildPiecesOnly } from "../../lib/playerStats";
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
 const km = (m: number) => {
@@ -36,8 +36,9 @@ export function SagaTab({ block, blockLabel, defs, enemies, onItemClick }: {
       total, parts: parts.map((p, i) => ({ ...p, share: p.v / sum, color: DIST_COLORS[i], text: DIST_TEXT[i] })),
       kills, kinds, feats,
       gathered: topTokens(block.pickables, enemies, 6),
-      built: topTokens(block.pieces_placed, enemies, 6),
-      piecesTotal: Object.values(block.pieces_placed).reduce((s, v) => s + v, 0),
+      // Real build pieces only: no levelled ground, raised earth, paths or replanting.
+      built: topTokens(buildPiecesOnly(block.pieces_placed), enemies, 6),
+      piecesTotal: Object.values(buildPiecesOnly(block.pieces_placed)).reduce((s, v) => s + v, 0),
     };
   }, [block, defs, enemies]);
 

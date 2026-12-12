@@ -1,11 +1,11 @@
 {
-  "version": "1.29.5",
-  "notes": "Dashboard: 'Your Hero' is the character you play - the one last picked in Valheim's character select - instead of whichever save file changed last (with MegaMates, a mate in training always had the newest file, so Thor's dashboard showed Sigyn). Player Data starts on that character too.",
-  "pub_date": "2026-12-12T10:19:28.000Z",
+  "version": "1.29.6",
+  "notes": "Player Data: 'Built most' lists real build pieces only - no levelled ground, raised earth, paths or replanting - and its total counts only those. The Builds card's picture is your most-built piece.",
+  "pub_date": "2026-12-12T11:05:07.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUxubzlrVUlSU0Y2dFJuVVUvZWQ5NFNlbVhCVHdiRGZvN0gvSG1WSHZwQ2hSVTh6VXl5NWt1dDJ5RDJTWHZQMGI0cVpXL0pONVBOcXo0anNqOC9COEFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDcwNjkxCWZpbGU6TWVnYUxvYWRfMS4yOS41X3g2NC1zZXR1cC5uc2lzLnppcApEZFppdDM3WHlJQmhHYkt4aTJGQzBXRDUybmN3azlNNnhTY1ZsemJFaC83bXJ3OCtkQ0dQT0JBTUs4MmdKOCs2cExxdzJVOU5Salk2bDlRVTlBNkhBUT09Cg==",
-      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.29.5/MegaLoad_1.29.5_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUU1TVFsZjNTWkVXTUd1eUNuSWNjVGFuQk42M1dlTlc5bnVsVlFNVmZTQ0o1VHplNk9UOUJxcUlSSnhMNG5aWTZaSGFRT3FBcGF0MUg2WU9STnM1bUFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDczNDgzCWZpbGU6TWVnYUxvYWRfMS4yOS42X3g2NC1zZXR1cC5uc2lzLnppcApTNGErTXNEVnF4TCtNWW9OQ1ZnTzVKUmc1SDFEbmF2T3JUbjlLdFUvRndYUjFHMkFFQmZiNXZVMU1mZ0JlMzhmTnNrZk1qZEJZU0FTK1N3TERpMjVCUT09Cg==",
+      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.29.6/MegaLoad_1.29.6_x64-setup.nsis.zip"
     }
   }
 }

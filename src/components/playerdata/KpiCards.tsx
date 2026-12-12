@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { CharacterData } from "../../lib/tauri-api";
 import { itemMap } from "../../data/valheim-items";
 import {
-  BOSSES, blockOf, bossesBeaten, currentWeapon, latestBoss, rarestTrophy, stat, STAT, topDeathCause, topKills, topWorld,
+  BOSSES, blockOf, bossesBeaten, mostBuiltPiece, currentWeapon, latestBoss, rarestTrophy, stat, STAT, topDeathCause, topKills, topWorld,
   TOTAL_TROPHY_COUNT, type EnemyInfo,
 } from "../../lib/playerStats";
 
@@ -17,6 +17,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString();
 export function KpiCards({ character: c, enemies }: { character: CharacterData; enemies: Record<string, EnemyInfo> }) {
   const cards = useMemo<Card[]>(() => {
     const life = blockOf(c, 0);
+    const built = mostBuiltPiece(c);
     const death = topDeathCause(life);
     const kills = topKills(life, enemies, 8);
     const killPic = kills.find((k) => k.icon);
@@ -39,7 +40,10 @@ export function KpiCards({ character: c, enemies }: { character: CharacterData; 
       { label: "Crafts", value: fmt(c.crafts), color: "#d4a03a",
         img: weapon ? `/icons/${weapon.name}.png` : "/icons/Hammer.png",
         sub: weaponItem ? weaponItem.name : `${fmt(stat(life, STAT.Upgrades))} upgrades`, title: weaponItem ? `Wielding ${weaponItem.name}` : undefined },
-      { label: "Builds", value: fmt(c.builds), img: "/playerdata/builds.png", color: "#60a5fa",
+      { label: "Builds", value: fmt(c.builds), color: "#60a5fa",
+        // The build piece placed most (lifetime): Black Marble, a stone wall... never levelled ground.
+        img: built?.icon ?? "/playerdata/builds.png",
+        title: built ? `Most built: ${built.name} (${fmt(built.count)})` : undefined,
         sub: tallest > 0 ? `Tallest ${Math.round(tallest)} m` : undefined },
       { label: "Trophies", value: String(c.trophies.length), of: `/ ${TOTAL_TROPHY_COUNT}`, color: "#facc15",
         img: rare ? `/icons/${rare.id}.png` : "/icons/TrophyDeer.png", meter: TOTAL_TROPHY_COUNT ? c.trophies.length / TOTAL_TROPHY_COUNT : 0,
