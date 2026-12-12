@@ -1,6 +1,7 @@
 use crate::commands::app_log::app_log;
 use notify::{Config as NotifyConfig, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -281,6 +282,15 @@ pub struct CharacterData {
     pub active_foods: Vec<FoodData>,
     pub known_texts: Vec<KnownText>,
     pub world_count: i32,
+    /// See [`StatBlock`]: index 0 is the lifetime block.
+    #[serde(default)]
+    pub stat_blocks: Vec<StatBlock>,
+    /// Unix seconds (v38+), 0 when unknown.
+    #[serde(default)]
+    pub date_created: i64,
+    /// `m_usedCheats`: a cheat console command was run on this character.
+    #[serde(default)]
+    pub used_cheats: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -289,6 +299,25 @@ pub struct SkillData {
     pub name: String,
     pub level: f32,
     pub accumulator: f32,
+}
+
+/// One of the character's parallel stat blocks. Valheim 1.0 keeps ten, indexed by
+/// `Achievements.DifficultyRequirement` (0 RawStats = lifetime, 1 Any, 2 Hammer, 3 Casual,
+/// 4 VeryEasy, 5 Easy, 6 Default/Normal, 7 Hard, 8 VeryHard, 9 Hardcore); a pre-1.0 save has
+/// only the lifetime block. `stats` is the 1.0 `PlayerStatType` array (empty for pre-1.0 saves,
+/// whose enum numbering differs). Dictionaries are keyed by the game's localisation tokens
+/// (`$enemy_greydwarf`, `$item_oatmeallingonberryjam`, `$piece_blackmarble_floor`, …).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct StatBlock {
+    pub stats: Vec<f32>,
+    /// `KillModifiers.Total` only (the game also tracks Unarmed / Magic / Ranged / Melee).
+    pub kills: BTreeMap<String, f32>,
+    pub item_pickups: BTreeMap<String, f32>,
+    pub item_crafts: BTreeMap<String, f32>,
+    pub pickables: BTreeMap<String, f32>,
+    pub foods_eaten: BTreeMap<String, f32>,
+    pub pieces_placed: BTreeMap<String, f32>,
+    pub known_worlds: BTreeMap<String, f32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -303,6 +332,9 @@ pub struct InventoryItem {
     pub variant: i32,
     pub crafter_name: String,
     pub world_level: i32,
+    /// The item's `m_cheated` byte (inventory 107 / 109+). Spawned or cheat-modified items.
+    #[serde(default)]
+    pub cheated: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -656,6 +688,7 @@ fn parse_character_file(file_data: &[u8]) -> Result<CharacterData, String> {
     let mut r = BinReader::new(data_blob);
 
     let version = r.read_i32()?;
+    let mut stat_blocks: Vec<StatBlock> = Vec::new();
 
     // Stats — format changed in v38, then again in Valheim 1.0.
     let (kills, deaths, crafts, builds, boss_kills) = if has_grouped_stats(version) {
@@ -681,26 +714,43 @@ fn parse_character_file(file_data: &[u8]) -> Result<CharacterData, String> {
                 *slot = r.read_f32()?;
             }
             if entry == 0 {
-                first = stats;
+                first = stats.clone();
             }
 
             // knownWorlds / knownWorldKeys / knownCommands
-            for _ in 0..3 {
-                skip_string_float_dict(&mut r)?;
-            }
-            // enemyStats became an ARRAY of dictionaries (one per enemy tier).
+            let known_worlds = read_string_float_dict(&mut r)?;
+            skip_string_float_dict(&mut r)?;
+            skip_string_float_dict(&mut r)?;
+            // enemyStats became an ARRAY of dictionaries, one per KillModifiers
+            // value (Total, Unarmed, Magic, Ranged, Melee).
             let enemy_dicts = r.read_i32()?;
             if !(0..=100_000).contains(&enemy_dicts) {
                 return Err(format!("Implausible enemy stat count {}", enemy_dicts));
             }
-            for _ in 0..enemy_dicts {
-                skip_string_float_dict(&mut r)?;
+            let mut kills = BTreeMap::new();
+            for m in 0..enemy_dicts {
+                let d = read_string_float_dict(&mut r)?;
+                if m == 0 {
+                    kills = d;
+                }
             }
             // itemPickup, itemCraft, and 1.0's new pickable / foodEaten /
             // piecesPlaced dictionaries.
-            for _ in 0..5 {
-                skip_string_float_dict(&mut r)?;
-            }
+            let item_pickups = read_string_float_dict(&mut r)?;
+            let item_crafts = read_string_float_dict(&mut r)?;
+            let pickables = read_string_float_dict(&mut r)?;
+            let foods_eaten = read_string_float_dict(&mut r)?;
+            let pieces_placed = read_string_float_dict(&mut r)?;
+            stat_blocks.push(StatBlock {
+                stats,
+                kills,
+                item_pickups,
+                item_crafts,
+                pickables,
+                foods_eaten,
+                pieces_placed,
+                known_worlds,
+            });
         }
         summarise_stats(&first, version)
     } else if version >= 38 {
@@ -742,56 +792,30 @@ fn parse_character_file(file_data: &[u8]) -> Result<CharacterData, String> {
     let _start_seed = r.read_string()?;
 
     // v38+: additional metadata
+    let mut used_cheats = false;
+    let mut date_created = 0i64;
     if version >= 38 {
-        let _used_cheats = r.read_bool()?;
-        let _date_created = r.read_i64()?;
+        used_cheats = r.read_bool()?;
+        date_created = r.read_i64()?;
 
         // On 1.0 files every dictionary below was already read as part of the
         // per-entry stat blocks above, so the game skips this whole section.
         if !has_grouped_stats(version) {
 
-        // knownWorlds: Dict<string, float>
-        let kw_count = r.read_i32()?;
-        for _ in 0..kw_count {
-            r.read_string()?;
-            r.read_f32()?;
-        }
-
-        // knownWorldKeys: Dict<string, float>
-        let kwk_count = r.read_i32()?;
-        for _ in 0..kwk_count {
-            r.read_string()?;
-            r.read_f32()?;
-        }
-
-        // knownCommands: Dict<string, float>
-        let kc_count = r.read_i32()?;
-        for _ in 0..kc_count {
-            r.read_string()?;
-            r.read_f32()?;
-        }
+        let mut legacy = StatBlock {
+            known_worlds: read_string_float_dict(&mut r)?,
+            ..Default::default()
+        };
+        skip_string_float_dict(&mut r)?; // knownWorldKeys
+        skip_string_float_dict(&mut r)?; // knownCommands
 
         // v42+: enemy stats, item pickup stats, item craft stats
         if version >= 42 {
-            // enemyStats
-            let es_count = r.read_i32()?;
-            for _ in 0..es_count {
-                r.read_string()?;
-                r.read_f32()?;
-            }
-            // itemPickupStats
-            let ip_count = r.read_i32()?;
-            for _ in 0..ip_count {
-                r.read_string()?;
-                r.read_f32()?;
-            }
-            // itemCraftStats
-            let ic_count = r.read_i32()?;
-            for _ in 0..ic_count {
-                r.read_string()?;
-                r.read_f32()?;
-            }
+            legacy.kills = read_string_float_dict(&mut r)?;
+            legacy.item_pickups = read_string_float_dict(&mut r)?;
+            legacy.item_crafts = read_string_float_dict(&mut r)?;
         }
+        stat_blocks.push(legacy);
 
         } // !has_grouped_stats
     }
@@ -829,6 +853,9 @@ fn parse_character_file(file_data: &[u8]) -> Result<CharacterData, String> {
             active_foods: Vec::new(),
             known_texts: Vec::new(),
             world_count,
+            stat_blocks,
+            date_created,
+            used_cheats,
         });
     }
 
@@ -847,6 +874,9 @@ fn parse_character_file(file_data: &[u8]) -> Result<CharacterData, String> {
         boss_kills,
         player_id,
         world_count,
+        stat_blocks,
+        date_created,
+        used_cheats,
         ..pd
     })
 }
@@ -856,6 +886,23 @@ fn parse_character_file(file_data: &[u8]) -> Result<CharacterData, String> {
 /// excluded, so don't simplify it to a `>=`.
 fn has_grouped_stats(version: i32) -> bool {
     version >= 46 || version == 44
+}
+
+fn read_string_float_dict(r: &mut BinReader) -> Result<BTreeMap<String, f32>, String> {
+    let count = r.read_i32()?;
+    if !(0..=2_000_000).contains(&count) {
+        return Err(format!(
+            "Implausible dictionary count {} at offset {}",
+            count, r.pos
+        ));
+    }
+    let mut out = BTreeMap::new();
+    for _ in 0..count {
+        let k = r.read_string()?;
+        let v = r.read_f32()?;
+        out.insert(k, v);
+    }
+    Ok(out)
 }
 
 fn skip_string_float_dict(r: &mut BinReader) -> Result<(), String> {
@@ -1127,6 +1174,9 @@ fn parse_player_data(blob: &[u8], name: &str) -> Result<CharacterData, String> {
         active_foods,
         known_texts,
         world_count: 0,
+        stat_blocks: Vec::new(),
+        date_created: 0,
+        used_cheats: false,
     })
 }
 
@@ -1201,6 +1251,7 @@ fn parse_inventory(r: &mut BinReader) -> Result<Vec<InventoryItem>, String> {
             variant,
             crafter_name,
             world_level,
+            cheated: false,
         });
     }
 
@@ -1248,9 +1299,11 @@ fn parse_inventory_1_0(r: &mut BinReader, inv_version: i32) -> Result<Vec<Invent
             r.read_string()?;
         }
         // The cheated flag arrived in 107 and stuck from 109 — 108 doesn't have it.
-        if inv_version >= 109 || inv_version == 107 {
-            let _cheated = r.read_u8()?;
-        }
+        let cheated = if inv_version >= 109 || inv_version == 107 {
+            r.read_u8()? != 0
+        } else {
+            false
+        };
 
         // A zero hash means "no item"; the game drops those on load.
         if prefab_hash == 0 {
@@ -1273,6 +1326,7 @@ fn parse_inventory_1_0(r: &mut BinReader, inv_version: i32) -> Result<Vec<Invent
             variant,
             crafter_name,
             world_level,
+            cheated,
         });
     }
 
@@ -1387,6 +1441,30 @@ mod tests {
 
         assert!(!c.name.is_empty());
         assert!(c.kills >= 0);
+    }
+
+    /// The 1.0 stat blocks: ten of them, the lifetime one carrying the per-creature
+    /// kill dictionary keyed by localisation token. Buri's numbers were read
+    /// independently by the ValheimData tool (Greydwarf 109 kills, 2,434 pieces).
+    #[test]
+    fn test_stat_blocks_buri() {
+        for dir in find_character_dirs() {
+            let path = dir.join("Buri.fch");
+            let Ok(data) = std::fs::read(&path) else { continue };
+            let c = parse_character_file(&data).expect("parse Buri");
+            assert_eq!(c.stat_blocks.len(), 10, "one block per DifficultyRequirement");
+            let life = &c.stat_blocks[0];
+            assert!(life.stats.len() >= 205, "1.0 PlayerStatType array");
+            assert_eq!(life.kills.get("$enemy_greydwarf").copied(), Some(109.0));
+            assert_eq!(life.stats[168], 2434.0, "BuiltPieces");
+            assert!(life.pieces_placed.keys().any(|k| k.starts_with("$piece_")));
+            assert!(life.foods_eaten.contains_key("$item_oatmeallingonberryjam"));
+            assert!(c.date_created > 1_700_000_000);
+            assert!(!c.used_cheats);
+            assert!(c.inventory.iter().all(|i| !i.cheated));
+            return;
+        }
+        println!("Skipping test — Buri.fch not found");
     }
 
     /// Valheim 1.0 (character file v46, player data v33, inventory v109) across

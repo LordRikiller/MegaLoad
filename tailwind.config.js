@@ -44,6 +44,8 @@ export default {
         // Norse display font (valheimgame.com style) — for headings, titles, logo only.
         // Never use for body copy; it's a display face, not a reading face.
         norse: ["Norse", "serif"],
+        // Valheim's own UI face — only for the in-game replicas (equipment panel, bag, item cards).
+        averia: ["'Averia Serif Libre'", "Georgia", "serif"],
       },
     },
   },

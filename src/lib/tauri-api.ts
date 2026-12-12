@@ -506,6 +506,8 @@ export interface InventoryItem {
   variant: number;
   crafter_name: string;
   world_level: number;
+  /** The item's m_cheated byte (spawned / cheat-modified). Absent on older cached snapshots. */
+  cheated?: boolean;
 }
 
 export interface StationKnowledge {
@@ -555,6 +557,25 @@ export interface CharacterData {
   active_foods: FoodData[];
   known_texts: KnownText[];
   world_count: number;
+  /** Index = DifficultyRequirement: 0 lifetime, 1 Any, 6 Normal, 7 Hard, 9 Hardcore … (see StatBlock). */
+  stat_blocks?: StatBlock[];
+  /** Unix seconds, 0 when unknown. */
+  date_created?: number;
+  used_cheats?: boolean;
+}
+
+/** One parallel stat block from a Valheim 1.0 save. `stats` is indexed by the 1.0
+ *  PlayerStatType enum (empty for pre-1.0 saves); dictionaries are keyed by
+ *  localisation token ($enemy_greydwarf, $item_…, $piece_…). */
+export interface StatBlock {
+  stats: number[];
+  kills: Record<string, number>;
+  item_pickups: Record<string, number>;
+  item_crafts: Record<string, number>;
+  pickables: Record<string, number>;
+  foods_eaten: Record<string, number>;
+  pieces_placed: Record<string, number>;
+  known_worlds: Record<string, number>;
 }
 
 export const listCharacters = () =>

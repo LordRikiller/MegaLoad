@@ -1,11 +1,11 @@
 {
-  "version": "1.28.7",
-  "notes": "Valheim Data: a factory's own card (Frost Foundry, Smelter, Frigid Kiln...) now shows its fuel and everything it makes, and crafting stations link to what's crafted there. Fuels and inputs point back (Liquid Frost -> Fuel For: Frost Foundry; a Cast -> Processed Into: its Nord weapon). Nord weapons, Deep North armour and staves show they're cast at the Frost Foundry and only upgraded at the forge, instead of a fake forge recipe.",
-  "pub_date": "2026-12-12T00:48:21.781Z",
+  "version": "1.29.0",
+  "notes": "Player Data rebuilt. Your character is now drawn from Valheim's own body, hair and beard models in your real skin and hair colours (drag to turn them). MegaQoL / MiniQoL equipment-panel saves show the panel exactly as in game with the bag kept separate. Top cards use your save: tombstone, your most-killed creature's trophy, the latest Forsaken you've beaten, the weapon in hand, your rarest trophy, the stone portal. New Saga tab (distance, most slain, feats, gathering, building) and all 53 Valheim achievements with progress from your character file, switchable between Lifetime / Normal / Hard / Hardcore stats.",
+  "pub_date": "2026-12-12T04:53:58.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOU1kSDNPbGs0ZXJHaVFRWHlwUG1xNUJBRWdMSFBobGkxQmU4SWhONm85SnpMekhNNDd3VFg3KzBUTkJoUjZmUkwrcXRoMjFVaUdrTVE4YTh3TUlKcWdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDM2NDgwCWZpbGU6TWVnYUxvYWRfMS4yOC43X3g2NC1zZXR1cC5uc2lzLnppcAp2bWRnV2p4dW02dGNkNTlwd1ExVk0wcFRZSmtDWkhuMHQ1VG5tR25hLzNPYWJWeG5kNlo0Zk84ZSt6bWRpOFRkUjVEQ0VwRDlmQ1ZoWDliWFNIOHdBQT09Cg==",
-      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.28.7/MegaLoad_1.28.7_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOU1LY29RdVpmSkhGWldwVEV6Y29DSUtlVGRWV2cyNlBOOTFXQ2JrcW05d01OSkNZcUVrS09BWXhYK3MySzdZMmhzVU1NVXZrWUJWNlR2OEx6eUNkWUFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDUxMjIxCWZpbGU6TWVnYUxvYWRfMS4yOS4wX3g2NC1zZXR1cC5uc2lzLnppcApwVHpRT01QdmJVMzdMem5FdVR4ejlsN0hZbUVzK1NaZXd4b3N6SDZMTVlJWHZpOFlSZlJFdzBCZFZQT2MrSHFYYlB4V0lRTWhrL2NkaUtyMnBDTVRBUT09Cg==",
+      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.29.0/MegaLoad_1.29.0_x64-setup.nsis.zip"
     }
   }
 }
