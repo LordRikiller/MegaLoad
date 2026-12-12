@@ -156,6 +156,7 @@ pub fn run() {
             open_folder,
             // Player data
             list_characters,
+            last_played_character,
             read_character,
             get_character_portrait_png,
             start_player_data_watcher,

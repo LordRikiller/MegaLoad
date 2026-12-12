@@ -1,11 +1,11 @@
 {
-  "version": "1.29.4",
-  "notes": "Thunderstore mods now come with their dependencies. Installing a mod from Browse also installs what it needs (Jotunn and the like), and MegaLoad checks each profile when it opens, installing anything an existing mod is missing - a mod that was quietly failing to load for want of Jotunn starts working after the next Valheim restart. A dependency you deleted yourself is left alone.",
-  "pub_date": "2026-12-12T09:04:00.000Z",
+  "version": "1.29.5",
+  "notes": "Dashboard: 'Your Hero' is the character you play - the one last picked in Valheim's character select - instead of whichever save file changed last (with MegaMates, a mate in training always had the newest file, so Thor's dashboard showed Sigyn). Player Data starts on that character too.",
+  "pub_date": "2026-12-12T10:19:28.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUpEMzE0LzhFQ1NIVjdzbE5LRGRUa3lMOFJ6Vzg2M0Z5ZUZOMmY2UGlmaVdORnZCQU05akRKVXhFeTdmMFU0UEZhRWV2a0V2QWM5dTU1dEVIY1hOalFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDY2MjA4CWZpbGU6TWVnYUxvYWRfMS4yOS40X3g2NC1zZXR1cC5uc2lzLnppcApma0phSzNUNVRRN1dwdHJPL09aWFVHaVBKZ1JLSEFRSmNSaTFlZ2tDTzJwMTd4R0pSR1F0RzB1R1g2KzRoYUU5R3lnc3dWVlcxMENpb0NNY1N5aHpCdz09Cg==",
-      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.29.4/MegaLoad_1.29.4_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUxubzlrVUlSU0Y2dFJuVVUvZWQ5NFNlbVhCVHdiRGZvN0gvSG1WSHZwQ2hSVTh6VXl5NWt1dDJ5RDJTWHZQMGI0cVpXL0pONVBOcXo0anNqOC9COEFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDcwNjkxCWZpbGU6TWVnYUxvYWRfMS4yOS41X3g2NC1zZXR1cC5uc2lzLnppcApEZFppdDM3WHlJQmhHYkt4aTJGQzBXRDUybmN3azlNNnhTY1ZsemJFaC83bXJ3OCtkQ0dQT0JBTUs4MmdKOCs2cExxdzJVOU5Salk2bDlRVTlBNkhBUT09Cg==",
+      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.29.5/MegaLoad_1.29.5_x64-setup.nsis.zip"
     }
   }
 }

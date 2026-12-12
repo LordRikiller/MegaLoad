@@ -544,6 +544,49 @@ pub fn write_fch_with_mtime(path: &std::path::Path, bytes: &[u8], mtime_secs: u6
 
 // ── List Characters ────────────────────────────────────────
 
+/// The character last chosen in Valheim's own character select: Unity keeps it in
+/// PlayerPrefs as `profile` (a file name such as "thor"), stored on Windows under
+/// HKCU\Software\IronGate\Valheim as `profile_h<hash>` (REG_BINARY, NUL-terminated).
+/// The newest .fch is no good for this: MegaMates writes its mates' skills into their own
+/// files, so a mate in training is always "newer" than the character being played.
+#[command(async)]
+pub fn last_played_character() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let out = std::process::Command::new("reg")
+            .args(["query", r"HKCU\Software\IronGate\Valheim"])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .output()
+            .ok()?;
+        parse_last_profile(&String::from_utf8_lossy(&out.stdout))
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// `profile_h1804915278    REG_BINARY    74686F7200` -> "thor".
+fn parse_last_profile(reg_output: &str) -> Option<String> {
+    for line in reg_output.lines() {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        if parts.len() < 3 || !parts[0].starts_with("profile_h") || parts[1] != "REG_BINARY" {
+            continue;
+        }
+        let hex = parts[2];
+        let bytes: Vec<u8> = (0..hex.len() / 2)
+            .filter_map(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).ok())
+            .take_while(|b| *b != 0)
+            .collect();
+        let name = String::from_utf8_lossy(&bytes).trim().to_string();
+        if !name.is_empty() {
+            return Some(name);
+        }
+    }
+    None
+}
+
 #[command(async)]
 pub fn list_characters() -> Result<Vec<CharacterSummary>, String> {
     let dirs = find_character_dirs();
@@ -1409,6 +1452,13 @@ fn read_string_list(r: &mut BinReader) -> Result<Vec<String>, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn parses_last_profile() {
+        let out = "\r\nHKEY_CURRENT_USER\\Software\\IronGate\\Valheim\r\n    GuiScale_h123    REG_DWORD    0x1\r\n    profile_h1804915278    REG_BINARY    74686F7200\r\n";
+        assert_eq!(super::parse_last_profile(out).as_deref(), Some("thor"));
+        assert_eq!(super::parse_last_profile("nothing here"), None);
+    }
+
     use super::*;
 
     #[test]

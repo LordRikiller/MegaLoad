@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { usePlayerDataStore } from "../stores/playerDataStore";
+import { pickHeroPath } from "../lib/lastPlayed";
 import { useValheimDataStore, BIOME_ORDER } from "../stores/valheimDataStore";
 import { useToastStore } from "../stores/toastStore";
 import { VALHEIM_ITEMS, itemMap, tokenMap, type ValheimItem } from "../data/valheim-items";
@@ -171,10 +172,12 @@ export function PlayerData() {
     };
   }, [refreshSelected]);
 
+  // Nothing picked yet: start on the character you play (last chosen in Valheim), not the newest file.
   useEffect(() => {
-    if (characters.length > 0 && !selectedPath) {
-      selectCharacter(characters[0].path);
-    }
+    if (characters.length === 0 || selectedPath) return;
+    let live = true;
+    pickHeroPath(characters).then((p) => { if (live && p) selectCharacter(p); });
+    return () => { live = false; };
   }, [characters, selectedPath, selectCharacter]);
 
   const selectedName = characters.find((c) => c.path === selectedPath)?.name ?? "Select Character";

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useProfileStore } from "../stores/profileStore";
 import { useModStore } from "../stores/modStore";
 import { usePlayerDataStore } from "../stores/playerDataStore";
@@ -13,6 +13,8 @@ import {
 import { BIOME_COLORS, BIOME_BG_COLORS } from "./ValheimData";
 import { cn } from "../lib/utils";
 import { CharacterPortrait } from "../components/CharacterPortrait";
+import { pickHeroPath } from "../lib/lastPlayed";
+import { readCharacter, type CharacterData } from "../lib/tauri-api";
 import {
   Package,
   Users,
@@ -54,14 +56,7 @@ function prettySkillName(name: string): string {
 export function Dashboard() {
   const { activeProfileId, fetchProfiles, activeProfile } = useProfileStore();
   const { mods, fetchMods } = useModStore();
-  const {
-    character,
-    characters,
-    selectedPath,
-    fetchCharacters,
-    selectCharacter,
-    refreshSelected,
-  } = usePlayerDataStore();
+  const { characters, fetchCharacters } = usePlayerDataStore();
   const { sessionUpdatedMods, updateResult } = useUpdateStore();
   const setActiveBiome = useValheimDataStore((s) => s.setActiveBiome);
   const setSelectedItem = useValheimDataStore((s) => s.setSelectedItem);
@@ -93,14 +88,23 @@ export function Dashboard() {
     fetchCharacters();
   }, [fetchCharacters]);
 
+  // Your hero: the character you play (last picked in Valheim), read fresh here. It's the
+  // Dashboard's own - whoever you're looking at on Player Data stays as it is.
+  const [heroPath, setHeroPath] = useState<string | null>(null);
+  const [character, setCharacter] = useState<CharacterData | null>(null);
   useEffect(() => {
-    if (characters.length > 0 && !selectedPath) {
-      selectCharacter(characters[0].path);
-    } else if (selectedPath) {
-      // Have a selection — re-read to catch any post-gameplay file changes
-      refreshSelected();
-    }
-  }, [characters, selectedPath, selectCharacter, refreshSelected]);
+    let live = true;
+    pickHeroPath(characters, profile?.name).then((p) => { if (live) setHeroPath(p); });
+    return () => { live = false; };
+  }, [characters, profile?.name]);
+  useEffect(() => {
+    if (!heroPath) { setCharacter(null); return; }
+    let live = true;
+    readCharacter(heroPath)
+      .then((c) => { if (live) setCharacter(c); })
+      .catch((e) => console.warn("[MegaLoad]", e));
+    return () => { live = false; };
+  }, [heroPath, characters]);
 
   const skillSum = useMemo(
     () => character?.skills.reduce((s, k) => s + Math.floor(k.level), 0) ?? 0,

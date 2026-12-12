@@ -1,6 +1,6 @@
 {
   "productName": "MegaLoad",
-  "version": "1.29.4",
+  "version": "1.29.5",
   "identifier": "com.rik.megaload",
   "build": {
     "beforeDevCommand": "npm run dev",

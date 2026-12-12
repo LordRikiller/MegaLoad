@@ -581,6 +581,9 @@ export interface StatBlock {
 export const listCharacters = () =>
   invoke<CharacterSummary[]>("list_characters");
 
+/** The character last chosen in Valheim's character select (its file name, e.g. "thor"), or null. */
+export const lastPlayedCharacter = () => invoke<string | null>("last_played_character");
+
 export const readCharacter = (path: string) =>
   invoke<CharacterData>("read_character", { path });
 
