@@ -1042,6 +1042,16 @@ export interface TsUpdateInfo {
 export const checkThunderstoreUpdates = (bepinexPath: string) =>
   invoke<TsUpdateInfo[]>("check_thunderstore_updates", { bepinexPath });
 
+export interface TsDependencyInstall {
+  required_by: string;
+  dependency: string;
+  version: string;
+}
+
+/** Install whatever the profile's Thunderstore mods depend on and is missing (e.g. Jotunn). */
+export const installMissingTsDependencies = (bepinexPath: string) =>
+  invoke<TsDependencyInstall[]>("install_missing_ts_dependencies", { bepinexPath });
+
 export const syncPushPlayerData = () =>
   invoke<number>("sync_push_player_data");
 

@@ -808,6 +808,13 @@ fn profile_id_from_bepinex(bepinex_path: &str) -> Option<String> {
     if id.is_empty() { None } else { Some(id) }
 }
 
+/// Has the player deleted mod folder `name` from the profile at `bepinex_path`?
+/// Automatic installs (dependency repair) leave a deleted mod deleted.
+pub(crate) fn mod_tombstoned(bepinex_path: &str, name: &str) -> bool {
+    let Some(profile_id) = profile_id_from_bepinex(bepinex_path) else { return false };
+    load_profile_state(&profile_id).mods.get(name).map(|r| r.removed).unwrap_or(false)
+}
+
 /// The player deliberately installed `names` on the profile at `bepinex_path`:
 /// lift any deletion so the next snapshot publishes them as present (stamped
 /// now, so it beats the tombstone on every other machine too). Called ONLY from

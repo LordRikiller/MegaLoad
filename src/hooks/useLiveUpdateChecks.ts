@@ -3,7 +3,7 @@ import { useAppUpdateStore } from "../stores/appUpdateStore";
 import { useUpdateStore } from "../stores/updateStore";
 import { useProfileStore } from "../stores/profileStore";
 import { useToastStore } from "../stores/toastStore";
-import { checkThunderstoreUpdates, updateThunderstoreMod } from "../lib/tauri-api";
+import { checkThunderstoreUpdates, installMissingTsDependencies, updateThunderstoreMod } from "../lib/tauri-api";
 
 /**
  * Starts live polling for both app and mod updates.
@@ -68,7 +68,20 @@ export function useLiveUpdateChecks() {
     if (!profile?.bepinex_path || tsChecked.current === profile.bepinex_path) return;
     tsChecked.current = profile.bepinex_path;
 
-    checkThunderstoreUpdates(profile.bepinex_path).then((updates) => {
+    // Mods that can't load for want of a dependency (Jotunn...): install what's missing first.
+    installMissingTsDependencies(profile.bepinex_path).then((deps) => {
+      if (deps.length > 0) {
+        const short = (n: string) => n.split("-").slice(1).join("-") || n;
+        addToast({
+          type: "success",
+          title: `Installed ${deps.length} missing ${deps.length > 1 ? "dependencies" : "dependency"}`,
+          message: deps.map((d) => `${short(d.dependency)} ${d.version} (needed by ${short(d.required_by)})`).join(", ") + ". Restart Valheim to load it.",
+          duration: 10000,
+        });
+      }
+    }).catch((e) => console.warn("[MegaLoad]", e))
+      // After the repair: both write the profile's thunderstore_mods.json.
+      .finally(() => checkThunderstoreUpdates(profile.bepinex_path).then((updates) => {
       if (updates.length > 0) {
         const names = updates.map((u) => `${u.full_name.split("-").pop()} ${u.installed_version} → ${u.latest_version}`).join(", ");
         addToast({
@@ -89,7 +102,7 @@ export function useLiveUpdateChecks() {
           duration: 0, // sticky
         });
       }
-    }).catch((e) => console.warn("[MegaLoad]", e));
+    }).catch((e) => console.warn("[MegaLoad]", e)));
   }, [profile?.bepinex_path, addToast]);
 
   // --- Toast: new mod updates detected ---

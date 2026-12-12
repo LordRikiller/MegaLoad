@@ -1,11 +1,11 @@
 {
-  "version": "1.29.3",
-  "notes": "Achievements fix: The Hunter / The Master Hunter now list creatures the way the game builds them at runtime, so Writhan and Root kills count, and the blank card is gone. Trophy pictures come from each creature's own drops (Writhan, Barka, Moose, Frost Blob and the other newer creatures now show theirs); creatures with no trophy show a skull instead of a gap. Boss names no longer show colour tags.",
-  "pub_date": "2026-12-12T08:31:21.000Z",
+  "version": "1.29.4",
+  "notes": "Thunderstore mods now come with their dependencies. Installing a mod from Browse also installs what it needs (Jotunn and the like), and MegaLoad checks each profile when it opens, installing anything an existing mod is missing - a mod that was quietly failing to load for want of Jotunn starts working after the next Valheim restart. A dependency you deleted yourself is left alone.",
+  "pub_date": "2026-12-12T09:04:00.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUV0S21rRXFCWDBwcE5Mci9ETSszU0I3Yjd2R3ZvUEw0RVovR0gzYlRxRVNvdVNoOU1ncGM1b2YvK0JtNnZKSXpLQ0JCZlE4S3dQcThFcnhSS1RSendrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDY0MjY2CWZpbGU6TWVnYUxvYWRfMS4yOS4zX3g2NC1zZXR1cC5uc2lzLnppcApvWHArWEY4NjFQZGppS2VKTXVwT3VMUTc3RnhzamhvWE05Q0VHNGlkenErUGRUcDQvbmprRFp2LzVvRGV4TkVLNEtnck82WFBoNm5HQzgwZHpTdVJCUT09Cg==",
-      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.29.3/MegaLoad_1.29.3_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUpEMzE0LzhFQ1NIVjdzbE5LRGRUa3lMOFJ6Vzg2M0Z5ZUZOMmY2UGlmaVdORnZCQU05akRKVXhFeTdmMFU0UEZhRWV2a0V2QWM5dTU1dEVIY1hOalFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDY2MjA4CWZpbGU6TWVnYUxvYWRfMS4yOS40X3g2NC1zZXR1cC5uc2lzLnppcApma0phSzNUNVRRN1dwdHJPL09aWFVHaVBKZ1JLSEFRSmNSaTFlZ2tDTzJwMTd4R0pSR1F0RzB1R1g2KzRoYUU5R3lnc3dWVlcxMENpb0NNY1N5aHpCdz09Cg==",
+      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.29.4/MegaLoad_1.29.4_x64-setup.nsis.zip"
     }
   }
 }

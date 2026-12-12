@@ -399,11 +399,176 @@ pub fn install_thunderstore_mod(
 ) -> Result<String, String> {
     let folder = full_name.replace('/', "-");
     let was_on_disk = ts_folder_on_disk(&bepinex_path, &folder);
-    let out = install_thunderstore_mod_inner(bepinex_path.clone(), full_name, download_url, version)?;
+    let mut out = install_thunderstore_mod_inner(bepinex_path.clone(), full_name, download_url, version)?;
     if !was_on_disk {
         crate::commands::sync::clear_mod_tombstone(&bepinex_path, &[folder]);
     }
+    // Its dependencies too (Jotunn and friends): without them BepInEx won't load it.
+    // The player chose this mod, so a dependency they once deleted comes back with it.
+    match install_missing_dependencies_inner(&bepinex_path, false) {
+        Ok(deps) if !deps.is_empty() => {
+            let folders: Vec<String> = deps.iter().map(|d| d.dependency.replace('/', "-")).collect();
+            crate::commands::sync::clear_mod_tombstone(&bepinex_path, &folders);
+            let names: Vec<String> = deps.iter().map(|d| d.dependency.clone()).collect();
+            out.push_str(&format!(" (+ dependencies: {})", names.join(", ")));
+        }
+        Ok(_) => {}
+        Err(e) => app_log(&format!("Thunderstore: dependency check after install failed: {}", e)),
+    }
     Ok(out)
+}
+
+// ── Dependencies ───────────────────────────────────────────
+
+/// One dependency installed to repair a profile.
+#[derive(Serialize, Clone, Debug)]
+pub struct TsDependencyInstall {
+    /// Who needed it, e.g. "NexusPort-SeafloorWalkingBoots".
+    pub required_by: String,
+    /// What was installed, e.g. "ValheimModding-Jotunn".
+    pub dependency: String,
+    pub version: String,
+}
+
+/// "Owner-Name-1.2.3" -> ("Owner-Name", "1.2.3").
+fn split_dependency(dep: &str) -> Option<(String, String)> {
+    let (name, ver) = dep.rsplit_once('-')?;
+    if name.is_empty() || ver.is_empty() || !ver.chars().next()?.is_ascii_digit() {
+        return None;
+    }
+    Some((name.to_string(), ver.to_string()))
+}
+
+/// BepInEx itself comes with the profile; MegaLoad manages it, never Thunderstore.
+fn is_bepinex_pack(full_name: &str) -> bool {
+    full_name.to_ascii_lowercase().contains("bepinexpack")
+}
+
+/// Is a dependency already present: tracked and on disk, its Thunderstore folder
+/// on disk, or (installed by hand) a DLL with the package's name anywhere in plugins/.
+fn dependency_present(bepinex_path: &str, state: &TsInstalledState, full_name: &str) -> bool {
+    if state.mods.iter().any(|m| m.full_name == full_name && ts_folder_on_disk(bepinex_path, &m.folder_name)) {
+        return true;
+    }
+    if ts_folder_on_disk(bepinex_path, &full_name.replace('/', "-")) {
+        return true;
+    }
+    let Some((_, name)) = full_name.split_once('-') else { return false };
+    let dll = format!("{}.dll", name).to_ascii_lowercase();
+    let bep = PathBuf::from(bepinex_path);
+    [bep.join("plugins"), bep.join("disabled_plugins")]
+        .iter()
+        .any(|dir| dir_has_file(dir, &dll, 4))
+}
+
+fn dir_has_file(dir: &Path, lower_name: &str, depth: u32) -> bool {
+    let Ok(rd) = fs::read_dir(dir) else { return false };
+    for e in rd.flatten() {
+        let path = e.path();
+        if path.is_dir() {
+            if depth > 0 && dir_has_file(&path, lower_name, depth - 1) {
+                return true;
+            }
+        } else if e.file_name().to_string_lossy().to_ascii_lowercase() == lower_name {
+            return true;
+        }
+    }
+    false
+}
+
+/// Install every dependency the profile's Thunderstore mods name but don't have,
+/// and theirs in turn. A mod installed before MegaLoad resolved dependencies (or
+/// mirrored by sync) gets repaired here: Lady Emz's SeafloorWalkingBoots sat
+/// unloaded for weeks for want of Jotunn ("missing dependencies: com.jotunn.jotunn").
+/// `respect_deletions`: automatic repairs (sync, profile activation) skip a
+/// dependency the player deleted; a player's own install brings it back.
+pub(crate) fn install_missing_dependencies_inner(bepinex_path: &str, respect_deletions: bool) -> Result<Vec<TsDependencyInstall>, String> {
+    let mut done: Vec<TsDependencyInstall> = Vec::new();
+    let mut tried: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut packages: Option<Vec<ThunderstorePackage>> = None;
+    // Each round installs what's missing; a new dependency's own needs show up next round.
+    for _round in 0..6 {
+        let state = load_ts_state(bepinex_path);
+        let installed: Vec<&InstalledTsMod> = state
+            .mods
+            .iter()
+            .filter(|m| ts_folder_on_disk(bepinex_path, &m.folder_name))
+            .collect();
+        if installed.is_empty() {
+            break;
+        }
+        if packages.is_none() {
+            packages = Some(fetch_packages()?);
+        }
+        let pkgs = packages.as_ref().unwrap();
+
+        let mut wanted: Vec<(String, String, String)> = Vec::new(); // (required_by, dep full name, wanted version)
+        for m in &installed {
+            let Some(pkg) = pkgs.iter().find(|p| p.full_name == m.full_name) else { continue };
+            let ver = pkg
+                .versions
+                .iter()
+                .find(|v| v.version_number == m.version)
+                .or_else(|| pkg.versions.first());
+            let Some(ver) = ver else { continue };
+            for dep in &ver.dependencies {
+                let Some((name, want)) = split_dependency(dep) else { continue };
+                if is_bepinex_pack(&name) || tried.contains(&name) || wanted.iter().any(|w| w.1 == name) {
+                    continue;
+                }
+                if dependency_present(bepinex_path, &state, &name) {
+                    continue;
+                }
+                if respect_deletions && crate::commands::sync::mod_tombstoned(bepinex_path, &name.replace('/', "-")) {
+                    tried.insert(name.clone());
+                    app_log(&format!("Thunderstore: {} needs {}, but it was deleted - leaving it out", m.full_name, name));
+                    continue;
+                }
+                wanted.push((m.full_name.clone(), name, want));
+            }
+        }
+        if wanted.is_empty() {
+            break;
+        }
+
+        for (by, name, want) in wanted {
+            tried.insert(name.clone());
+            let Some(pkg) = pkgs.iter().find(|p| p.full_name == name) else {
+                app_log(&format!("Thunderstore: {} needs {}, which isn't on Thunderstore", by, name));
+                continue;
+            };
+            // The newest release: what's asked for is a minimum, and the newest is
+            // what the update checker would move it to anyway.
+            let Some(ver) = pkg.versions.first().or_else(|| pkg.versions.iter().find(|v| v.version_number == want)) else {
+                continue;
+            };
+            app_log(&format!(
+                "Thunderstore: {} needs {} (>= {}) - installing v{}",
+                by, name, want, ver.version_number
+            ));
+            match install_thunderstore_mod_inner(
+                bepinex_path.to_string(),
+                name.clone(),
+                ver.download_url.clone(),
+                ver.version_number.clone(),
+            ) {
+                Ok(_) => done.push(TsDependencyInstall {
+                    required_by: by,
+                    dependency: name,
+                    version: ver.version_number.clone(),
+                }),
+                Err(e) => app_log(&format!("Thunderstore: failed to install dependency {}: {}", name, e)),
+            }
+        }
+    }
+    Ok(done)
+}
+
+/// Repair the active profile: install whatever its Thunderstore mods depend on
+/// and is missing. Run once per profile activation, beside the update check.
+#[command(async)]
+pub fn install_missing_ts_dependencies(bepinex_path: String) -> Result<Vec<TsDependencyInstall>, String> {
+    install_missing_dependencies_inner(&bepinex_path, true)
 }
 
 /// Downloads the zip, extracts DLLs into plugins/<folder_name>/.
@@ -759,6 +924,12 @@ fn sync_install_thunderstore_mods_impl(
         }
     }
 
+    // What they depend on, so the mirrored profile actually loads.
+    match install_missing_dependencies_inner(&bepinex_path, true) {
+        Ok(deps) => installed += deps.len() as u32,
+        Err(e) => app_log(&format!("Sync: dependency check failed: {}", e)),
+    }
+
     app_log(&format!("Sync: installed {} Thunderstore mods", installed));
     Ok(installed)
 }
@@ -828,4 +999,33 @@ pub fn check_thunderstore_updates(bepinex_path: String) -> Result<Vec<TsUpdateIn
 
     app_log(&format!("Thunderstore update check: {} updates available", updates.len()));
     Ok(updates)
+}
+
+#[cfg(test)]
+mod dependency_tests {
+    use super::*;
+
+    #[test]
+    fn splits_dependency_strings() {
+        assert_eq!(split_dependency("ValheimModding-Jotunn-2.7.7"), Some(("ValheimModding-Jotunn".into(), "2.7.7".into())));
+        assert_eq!(split_dependency("denikson-BepInExPack_Valheim-5.4.1901"), Some(("denikson-BepInExPack_Valheim".into(), "5.4.1901".into())));
+        assert_eq!(split_dependency("Some-Odd-Name-Here-1.0.0"), Some(("Some-Odd-Name-Here".into(), "1.0.0".into())));
+        assert_eq!(split_dependency("NoVersion"), None);
+        assert_eq!(split_dependency("Owner-Name-beta"), None);
+        assert!(is_bepinex_pack("denikson-BepInExPack_Valheim"));
+        assert!(!is_bepinex_pack("ValheimModding-Jotunn"));
+    }
+
+    #[test]
+    fn finds_hand_installed_dependency_dll() {
+        let root = std::env::temp_dir().join(format!("ml_dep_test_{}", now_secs()));
+        let bep = root.join("BepInEx");
+        fs::create_dir_all(bep.join("plugins").join("SomeFolder").join("plugins")).unwrap();
+        fs::write(bep.join("plugins").join("SomeFolder").join("plugins").join("Jotunn.dll"), b"x").unwrap();
+        let state = TsInstalledState::default();
+        let b = bep.to_string_lossy().to_string();
+        assert!(dependency_present(&b, &state, "ValheimModding-Jotunn"));
+        assert!(!dependency_present(&b, &state, "Azumatt-AzuExtendedPlayerInventory"));
+        let _ = fs::remove_dir_all(&root);
+    }
 }

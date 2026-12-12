@@ -132,6 +132,7 @@ pub fn run() {
             uninstall_thunderstore_mod,
             sync_install_thunderstore_mods,
             check_thunderstore_updates,
+            install_missing_ts_dependencies,
             // Trainer
             get_trainer_cheats,
             toggle_trainer_cheat,
