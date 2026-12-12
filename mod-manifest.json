@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-12T04:45:49Z",
+  "updated_at": "2026-12-12T04:47:39Z",
   "mods": [
     {
       "name": "MegaHoe",
@@ -180,8 +180,8 @@
     },
     {
       "name": "MegaMates",
-      "version": "1.5.0",
-      "download_url": "https://github.com/LordRikiller/MegaMates/releases/download/v1.5.0/MegaMates.dll",
+      "version": "1.5.1",
+      "download_url": "https://github.com/LordRikiller/MegaMates/releases/download/v1.5.1/MegaMates.dll",
       "dll_name": "MegaMates.dll",
       "plugin_folder": "MegaMates",
       "description": "Your other characters join you as NPC mates. They set out from the starter runes, then follow you like a tame or guard your base, fighting with whatever the alt last wore and carried at its item levels: full Eitr armour = staffs picked by the enemy's weaknesses (Staff of Protection shields you, Dead Raiser/Spirit Caller keep 1 skeleton + 1 spirit up), some Eitr armour = staffs and weapons in turn, none = main/off hand or two-hander plus bow or crossbow at range (reads the MegaQoL/MiniQoL equipment panel slots). 350 health, unlimited stamina and Eitr, endless ammo, block and parry, heal on player health ticks, drink a health mead when low and copy every mead you drink. They match your speed, come through portals, hold fast on your ship, open and close doors, never damage player builds, and only take player damage with PvP on. They use and raise the alt's real skills (written back to the alt's save) and drop nothing when they fall: back at the runes 30 s later. F12 = the household window: your mates, farm hands and butlers in one scrolling list with All / Mates / Farmer / Butler tabs (up to 3 mates on duty), E on a mate = follow / guard base, Shift+E = the window on that mate. Train sends a mate out past your fence to set up a training dummy and raise its skills at the real rate: each weapon it carries, elemental and blood magic (its summons are set on the dummy), blocking, dodging and sneaking, with a tick box per skill; a skill at 100 drops out. Mates take no fall damage. 1.1.0: the hired help lives here too, moved from MiniQoL and MegaFarming with your settings. Farm Hand (Farm Hand's Cot on the Hammer): picks and replants crops, picks bushes and forage, empties hives and nests, collects wisps and embers, all into your chests, and feeds penned tames from the barrel beside the pen. Butler (Butler's Bed): tidies whatever is lying about into chests that already hold it, takes overflow to the Obliterator, chops fallen logs, and keeps smelters, furnaces, ovens, fires and torches fuelled from your chests. Neither trips a cheat flag. Install on the server and every client. (Farm hands and butlers are run by the players' games; a dedicated server needs nothing for them.)",
