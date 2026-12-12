@@ -18,6 +18,7 @@ function configureFromStore(eng: ThemeEngine) {
     motion: st.motion,
     intensity: st.intensity,
     sync: st.sync,
+    ui: st.ui,
   };
   const pal = resolvePalette(prefs);
   const anim = st.motion ? resolveAnim(prefs) : null;
@@ -89,7 +90,7 @@ export function ThemeBackground() {
   return (
     <canvas
       ref={canvasRef}
-      className="fixed inset-0 w-full h-full z-0 pointer-events-none"
+      className="theme-bg fixed inset-0 w-full h-full z-0 pointer-events-none"
       aria-hidden="true"
     />
   );

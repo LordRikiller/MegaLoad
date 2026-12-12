@@ -6,6 +6,8 @@
 import { THEMES, findThemeIndex, type Palette, type Theme, type Anim } from "./themes";
 
 export type Intensity = "subtle" | "medium" | "lively";
+/** The interface style: Modern glass, or Valheim (carved wood, gold edging, the game's own type). */
+export type UiStyle = "modern" | "valheim";
 
 export interface ThemePrefs {
   theme: string;
@@ -15,6 +17,8 @@ export interface ThemePrefs {
   intensity: Intensity;
   /** Opt-in: sync the theme choice across devices via cloud sync. Off by default. */
   sync: boolean;
+  /** Interface style (MegaLoad 1.30): Modern or Valheim. */
+  ui: UiStyle;
 }
 
 export const DEFAULT_PREFS: ThemePrefs = {
@@ -24,6 +28,7 @@ export const DEFAULT_PREFS: ThemePrefs = {
   motion: true,
   intensity: "medium",
   sync: false,
+  ui: "modern",
 };
 
 const STORAGE_KEY = "megaload_theme";
@@ -104,6 +109,15 @@ export function applyThemeVars(pal: Palette): void {
 export function applyPrefs(prefs: ThemePrefs): void {
   applyThemeVars(resolvePalette(prefs));
   document.documentElement.setAttribute("data-biome", resolveTheme(prefs).id);
+  const valheim = prefs.ui === "valheim";
+  document.documentElement.classList.toggle("ui-valheim", valheim);
+  if (valheim) {
+    // Valheim Style: the dark surfaces become smoke-darkened timber; the accent stays the theme's.
+    const s = document.documentElement.style;
+    s.setProperty("--ml-zinc-950", "21 14 8");
+    s.setProperty("--ml-zinc-900", "43 30 18");
+    s.setProperty("--ml-zinc-800", "92 66 38");
+  }
 }
 
 // --- persistence ----------------------------------------------------------
@@ -132,6 +146,7 @@ export function loadPrefs(): ThemePrefs {
       motion: typeof parsed.motion === "boolean" ? parsed.motion : true,
       intensity,
       sync: parsed.sync === true,
+      ui: parsed.ui === "valheim" ? "valheim" : "modern",
     };
   } catch {
     return { ...DEFAULT_PREFS };

@@ -1,57 +1,49 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  Package, Users, Settings2, Globe, Gamepad2, Crown, Heart, Zap, Sparkles, ShieldCheck, ShieldAlert,
+  ChevronRight, Trophy, Map as MapIcon, Flame, Swords, Wand2, Hammer, Footprints, Mountain, Bug,
+} from "lucide-react";
 import { useProfileStore } from "../stores/profileStore";
 import { useModStore } from "../stores/modStore";
 import { usePlayerDataStore } from "../stores/playerDataStore";
 import { useUpdateStore } from "../stores/updateStore";
-import {
-  BIOME_ORDER,
-  useValheimDataStore,
-  TOTAL_TROPHIES,
-  TOTAL_RECIPES,
-  countKnownRecipes,
-} from "../stores/valheimDataStore";
-import { BIOME_COLORS, BIOME_BG_COLORS } from "./ValheimData";
+import { BIOME_ORDER, useValheimDataStore, TOTAL_RECIPES, countKnownRecipes } from "../stores/valheimDataStore";
 import { cn } from "../lib/utils";
-import { CharacterPortrait } from "../components/CharacterPortrait";
 import { pickHeroPath } from "../lib/lastPlayed";
 import { readCharacter, type CharacterData } from "../lib/tauri-api";
-import {
-  Package,
-  Users,
-  Settings2,
-  Globe,
-  Gamepad2,
-  Skull,
-  Swords,
-  Hammer,
-  Crown,
-  Flame,
-  Heart,
-  Zap,
-  Sparkles,
-  MapPin,
-  TrendingUp,
-  BookOpen,
-  Scroll,
-  Compass,
-  Award,
-  Wrench,
-} from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { PlayerAvatar } from "../components/PlayerAvatar";
+import { KpiCards } from "../components/playerdata/KpiCards";
+import { useAchievementProgress } from "../components/playerdata/Achievements";
+import { BOSSES, blockOf, bossesBeaten, cheatState, useAchievementDefs, useEnemies } from "../lib/playerStats";
 
-import { TOTAL_BOSSES, countBossesDefeated } from "../lib/forsaken";
-/** Top N skills by level, filtered to levels > 0 */
-function topSkills(skills: { name: string; level: number }[], n = 3) {
-  return [...skills]
-    .filter((s) => s.level > 0)
-    .sort((a, b) => b.level - a.level)
-    .slice(0, n);
-}
+// ─────────────────────────────────────────────────────────────────────────────
+// The Dashboard, rebuilt for Valheim 1.0 (MegaLoad 1.30, 2026-12-12): the hero you
+// play stands front and centre in 3D, the saga cards from Player Data sit under
+// them, and the whole journey through the Tenth World - nine biomes, eight
+// Forsaken - reads left to right. Works in both interface styles (Modern glass,
+// and Valheim Style, where .glass panels become carved wood).
+// ─────────────────────────────────────────────────────────────────────────────
 
-/** Pretty-print a skill name: "BloodMagic" → "Blood Magic" */
-function prettySkillName(name: string): string {
-  return name.replace(/([A-Z])/g, " $1").trim();
-}
+/** Each biome's Forsaken (Ocean has none) and the colour its path stone glows. */
+const JOURNEY: { biome: string; boss?: number; hue: string }[] = [
+  { biome: "Meadows", boss: 0, hue: "#a3e635" },
+  { biome: "Black Forest", boss: 1, hue: "#2dd4bf" },
+  { biome: "Ocean", hue: "#60a5fa" },
+  { biome: "Swamp", boss: 2, hue: "#22c55e" },
+  { biome: "Mountain", boss: 3, hue: "#cbd5e1" },
+  { biome: "Plains", boss: 4, hue: "#facc15" },
+  { biome: "Mistlands", boss: 5, hue: "#c084fc" },
+  { biome: "Ashlands", boss: 6, hue: "#fb923c" },
+  { biome: "Deep North", boss: 7, hue: "#38bdf8" },
+];
+
+const SKILL_ICON: Record<string, typeof Swords> = {
+  ElementalMagic: Wand2, BloodMagic: Wand2, Run: Footprints, Jump: Footprints, Swim: Footprints, Sneak: Footprints,
+  WoodCutting: Hammer, Pickaxes: Hammer, Crafting: Hammer, Cooking: Flame, Farming: Flame, Fishing: Flame, Ride: Mountain,
+};
+
+const prettySkill = (n: string) => n.replace(/([A-Z])/g, " $1").trim();
 
 export function Dashboard() {
   const { activeProfileId, fetchProfiles, activeProfile } = useProfileStore();
@@ -64,32 +56,14 @@ export function Dashboard() {
   const clearNavHistory = useValheimDataStore((s) => s.clearNavHistory);
   const navigate = useNavigate();
   const profile = activeProfile();
+  const defs = useAchievementDefs();
+  const enemies = useEnemies();
 
-  const openBiome = (biome: string) => {
-    setReturnPath("/");
-    clearNavHistory();
-    setSelectedItem(null);
-    setActiveBiome(biome);
-    navigate("/valheim-data");
-  };
+  useEffect(() => { fetchProfiles(); }, [fetchProfiles]);
+  useEffect(() => { if (profile?.bepinex_path) fetchMods(profile.bepinex_path); }, [profile?.bepinex_path, fetchMods]);
+  useEffect(() => { fetchCharacters(); }, [fetchCharacters]);
 
-  useEffect(() => {
-    fetchProfiles();
-  }, [fetchProfiles]);
-
-  useEffect(() => {
-    if (profile?.bepinex_path) fetchMods(profile.bepinex_path);
-  }, [profile?.bepinex_path, fetchMods]);
-
-  // Ensure character list + selected character are fresh on Dashboard mount.
-  // Without this, users landing on Dashboard first see stale data (or no data
-  // at all if PlayerData has never been visited this session).
-  useEffect(() => {
-    fetchCharacters();
-  }, [fetchCharacters]);
-
-  // Your hero: the character you play (last picked in Valheim), read fresh here. It's the
-  // Dashboard's own - whoever you're looking at on Player Data stays as it is.
+  // Your hero: the character you play (last picked in Valheim), read fresh here.
   const [heroPath, setHeroPath] = useState<string | null>(null);
   const [character, setCharacter] = useState<CharacterData | null>(null);
   useEffect(() => {
@@ -100,579 +74,254 @@ export function Dashboard() {
   useEffect(() => {
     if (!heroPath) { setCharacter(null); return; }
     let live = true;
-    readCharacter(heroPath)
-      .then((c) => { if (live) setCharacter(c); })
-      .catch((e) => console.warn("[MegaLoad]", e));
+    readCharacter(heroPath).then((c) => { if (live) setCharacter(c); }).catch((e) => console.warn("[MegaLoad]", e));
     return () => { live = false; };
   }, [heroPath, characters]);
 
-  const skillSum = useMemo(
-    () => character?.skills.reduce((s, k) => s + Math.floor(k.level), 0) ?? 0,
-    [character]
-  );
-  const top = useMemo(() => topSkills(character?.skills ?? []), [character]);
+  const life = useMemo(() => (character ? blockOf(character, 0) : null), [character]);
+  const ach = useAchievementProgress(defs, life ?? { stats: [], kills: {}, item_pickups: {}, item_crafts: {}, pickables: {}, foods_eaten: {}, pieces_placed: {}, known_worlds: {} });
+  const beaten = useMemo(() => (character ? bossesBeaten(character) : []), [character]);
+  const walked = useMemo(() => new Set(character?.known_biomes ?? []), [character]);
+  const skills = useMemo(() => [...(character?.skills ?? [])].filter((s) => s.level > 0).sort((a, b) => b.level - a.level).slice(0, 6), [character]);
+  const skillSum = useMemo(() => character?.skills.reduce((s, k) => s + Math.floor(k.level), 0) ?? 0, [character]);
+  const recipes = useMemo(() => (character ? countKnownRecipes(character.known_recipes) : 0), [character]);
+  const nextAch = useMemo(() => ach.list.filter((a) => !a.earned && a.progress > 0).sort((a, b) => b.progress - a.progress).slice(0, 3), [ach]);
+  const updates = updateResult?.mods.filter((m) => m.status === "outdated").length ?? 0;
+  const cheats = character ? cheatState(character) : null;
+  const created = character?.date_created ? new Date(character.date_created * 1000).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }) : null;
+  const guardian = character?.guardian_power ? character.guardian_power.replace(/^GP_/, "") : null;
+  const bossCount = beaten.filter(Boolean).length;
 
-  // Game has 9 canonical biomes — filter out "Unknown Biome" and any stray values
-  const knownBiomes = useMemo(() => {
-    if (!character) return [];
-    const canon = new Set<string>(BIOME_ORDER);
-    return character.known_biomes.filter((b) => canon.has(b));
-  }, [character]);
-
-  // character.boss_kills is unreliable — derive it. See lib/forsaken.ts.
-  const bossesDefeated = useMemo(() => countBossesDefeated(character), [character]);
-  const knownRecipes = useMemo(
-    () => (character ? countKnownRecipes(character.known_recipes) : 0),
-    [character],
-  );
-
-  const availableUpdates = updateResult?.mods.filter((m) => m.status === "outdated").length ?? 0;
+  const openBiome = (biome: string) => {
+    setReturnPath("/");
+    clearNavHistory();
+    setSelectedItem(null);
+    setActiveBiome(biome);
+    navigate("/valheim-data");
+  };
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl mx-auto">
-      {/* ─── HERO BANNER ─── */}
-      <div className="relative overflow-hidden rounded-2xl border border-brand-500/20">
-        {/* Background layers */}
-        <div className="absolute inset-0 bg-gradient-to-br from-zinc-900 via-zinc-950 to-brand-950/40" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(192,138,38,0.18),transparent_60%)]" />
-        <div
-          className="absolute inset-0 opacity-[0.04]"
-          style={{
-            backgroundImage:
-              "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg fill='%23c08a26' fill-opacity='0.6'%3E%3Cpath d='M20 4 L20 36 M4 20 L36 20 M10 10 L30 30 M30 10 L10 30'/%3E%3C/g%3E%3C/svg%3E\")",
-          }}
-        />
-        <div className="relative px-8 py-10">
-          <div className="flex items-start justify-between gap-6 flex-wrap">
-            <div>
-              <div className="text-[11px] font-semibold text-brand-500/80 uppercase tracking-[0.25em] mb-1">
-                Valheim Mod Manager
-              </div>
-              <h1 className="font-norse font-bold text-5xl text-brand-300 leading-none tracking-wide">
-                Skál, {profile?.name ?? "Warrior"}
-              </h1>
-              <p className="mt-3 text-sm text-zinc-400 max-w-xl leading-relaxed">
-                {character
-                  ? `${character.name} of the Tenth World — your saga continues.`
-                  : profile
-                    ? "Your mods are ready. Choose a character to see your saga."
-                    : "Forge a profile to begin your journey through the Tenth World."}
-              </p>
-            </div>
-
-            {/* Hero stats strip */}
-            <div className="flex gap-6 items-center">
-              <HeroStat icon={Package} label="Mods" value={mods.length} color="text-brand-300" />
-              <div className="h-12 w-px bg-zinc-700/40" />
-              <HeroStat icon={Users} label="Characters" value={characters.length} color="text-blue-300" />
-              {character && (
-                <>
-                  <div className="h-12 w-px bg-zinc-700/40" />
-                  <HeroStat
-                    icon={TrendingUp}
-                    label="Skill Sum"
-                    value={skillSum}
-                    color="text-emerald-300"
-                  />
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ─── CHARACTER SAGA CARD + STATS ─── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Character card (spans 2 cols) */}
-        <div className="lg:col-span-2 glass rounded-2xl p-6 border-zinc-800/50">
-          {character ? (
-            <>
-              <div className="flex items-start justify-between mb-5">
-                <div>
-                  <div className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-1">
-                    Your Hero
-                  </div>
-                  <h2 className="font-norse font-bold text-3xl text-zinc-100 leading-none tracking-wide">
-                    {character.name}
-                  </h2>
-                  {character.guardian_power && (
-                    <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded-full px-2.5 py-0.5">
-                      <Crown className="w-3 h-3" />
-                      {character.guardian_power}
-                    </div>
-                  )}
-                </div>
-                <button
-                  onClick={() => navigate("/player-data")}
-                  className="text-[11px] text-zinc-500 hover:text-brand-400 transition-colors"
-                >
-                  View details →
-                </button>
-              </div>
-
-              {/* Vitals bars */}
-              <div className="grid grid-cols-3 gap-3 mb-5">
-                <Vital
-                  icon={Heart}
-                  label="Health"
-                  value={Math.round(character.hp)}
-                  max={Math.round(character.max_hp)}
-                  color="from-red-600 to-red-500"
-                  textColor="text-red-300"
-                />
-                <Vital
-                  icon={Zap}
-                  label="Stamina"
-                  value={Math.round(character.stamina)}
-                  max={Math.round(character.stamina)}
-                  color="from-amber-600 to-amber-400"
-                  textColor="text-amber-300"
-                />
-                <Vital
-                  icon={Sparkles}
-                  label="Eitr"
-                  value={Math.round(character.max_eitr)}
-                  max={Math.round(character.max_eitr)}
-                  color="from-purple-600 to-fuchsia-500"
-                  textColor="text-purple-300"
-                />
-              </div>
-
-              {/* Saga stats row */}
-              <div className="grid grid-cols-4 gap-3 mb-5">
-                <SagaStat icon={Skull} label="Deaths" value={character.deaths} color="text-zinc-300" />
-                <SagaStat icon={Swords} label="Kills" value={character.kills} color="text-red-300" />
-                <SagaStat icon={Crown} label="Bosses" value={bossesDefeated} suffix={`/ ${TOTAL_BOSSES}`} color="text-amber-300" />
-                <SagaStat icon={Hammer} label="Builds" value={character.builds} color="text-cyan-300" />
-              </div>
-
-              {/* Top skills */}
-              {top.length > 0 && (
-                <div>
-                  <div className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-2">
-                    Strongest Disciplines
-                  </div>
-                  <div className="space-y-1.5">
-                    {top.map((s) => (
-                      <div key={s.name} className="flex items-center gap-3">
-                        <span className="text-xs text-zinc-300 w-24 shrink-0">{prettySkillName(s.name)}</span>
-                        <div className="flex-1 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-brand-600 to-brand-400 rounded-full"
-                            style={{ width: `${Math.min(100, s.level)}%` }}
-                          />
-                        </div>
-                        <span className="text-xs font-mono text-brand-300 w-8 text-right">
-                          {Math.floor(s.level)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <Users className="w-10 h-10 text-zinc-600 mb-3" />
-              <h3 className="font-norse font-bold text-xl text-zinc-300">No Saga Yet</h3>
-              <p className="text-xs text-zinc-500 mt-1.5 max-w-xs">
-                Select a character in Player Data to see your vitals, skills and saga stats here.
-              </p>
-              <button
-                onClick={() => navigate("/player-data")}
-                className="mt-4 text-xs px-4 py-2 rounded-lg bg-brand-500/15 border border-brand-500/30 text-brand-400 hover:bg-brand-500/25 transition-colors"
-              >
-                Open Player Data
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Side column: portrait + biomes + meta */}
-        <div className="space-y-4">
-          {/* Character portrait */}
-          {character && (
-            <div className="glass rounded-2xl p-5 border-zinc-800/50">
-              <CharacterPortrait
+    <div className="dash space-y-5 max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* ─── HERO ─── */}
+      <section className="glass dash-hero relative overflow-hidden rounded-3xl border border-white/5">
+        <div className="absolute inset-0 pointer-events-none dash-aurora" />
+        <div className="relative grid grid-cols-1 lg:grid-cols-[minmax(260px,340px)_1fr] gap-2">
+          {/* The hero, in the round */}
+          <div className="relative h-[360px] lg:h-[420px]">
+            {character ? (
+              <PlayerAvatar
                 model={character.model}
-                beard={character.beard}
                 hair={character.hair}
+                beard={character.beard}
                 skinColor={character.skin_color}
                 hairColor={character.hair_color}
-                name={character.name}
+                framing="full"
                 equipment={character.inventory.filter((i) => i.equipped).map((i) => i.name)}
-                compact
+                className="absolute inset-0"
+                label={character.name}
               />
-            </div>
-          )}
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center text-zinc-600"><Users className="w-16 h-16" /></div>
+            )}
+            <div className="absolute bottom-3 left-0 right-0 text-center text-[10px] uppercase tracking-[0.3em] text-zinc-500/70 pointer-events-none">drag to turn</div>
+          </div>
 
-          {/* Biomes discovered */}
-          <div className="glass rounded-2xl p-5 border-zinc-800/50">
-            <div className="flex items-center gap-2 mb-3">
-              <MapPin className="w-4 h-4 text-brand-400" />
-              <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-                Biomes Walked
-              </span>
+          {/* Who they are */}
+          <div className="relative p-6 lg:p-8 flex flex-col justify-center">
+            <div className="text-[11px] font-semibold text-brand-400/80 uppercase tracking-[0.35em]">Skál, {profile?.name ?? "warrior"}</div>
+            <h1 className="dash-name font-norse font-bold text-6xl lg:text-7xl leading-[0.9] tracking-wide mt-2">
+              {character?.name ?? "Your saga awaits"}
+            </h1>
+            <div className="mt-3 text-sm text-zinc-400">
+              {character
+                ? [created ? `Since ${created}` : null, guardian ? `Forsaken power: ${guardian}` : null, `${skillSum.toLocaleString()} skill points`].filter(Boolean).join("  ·  ")
+                : profile ? "Choose a character in Valheim and their saga appears here." : "Forge a profile to begin."}
             </div>
-            <div className="text-4xl font-norse font-bold text-brand-300 leading-none">
-              {knownBiomes.length}
-              <span className="text-sm text-zinc-500 ml-1">/ {BIOME_ORDER.length}</span>
-            </div>
-            {knownBiomes.length > 0 && (
-              <div className="flex flex-wrap gap-1 mt-3">
-                {knownBiomes.map((b) => (
-                  <button
-                    key={b}
-                    type="button"
-                    onClick={() => openBiome(b)}
-                    title={`Filter Valheim Data to ${b}`}
-                    className={cn(
-                      "text-[10px] font-semibold px-2 py-0.5 rounded border transition-all hover:brightness-125 cursor-pointer",
-                      BIOME_BG_COLORS[b] || "bg-zinc-800/60 border-zinc-700/40",
-                      BIOME_COLORS[b] || "text-zinc-400"
-                    )}
-                  >
-                    {b}
-                  </button>
-                ))}
+            {cheats && (
+              <div className={cn("mt-3 inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-[11px]",
+                cheats.clean ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-red-500/30 bg-red-500/10 text-red-300")}>
+                {cheats.clean ? <ShieldCheck className="w-3.5 h-3.5" /> : <ShieldAlert className="w-3.5 h-3.5" />}
+                {cheats.clean ? "No cheats on this character" : `Cheats used${cheats.cheatedItems ? ` · ${cheats.cheatedItems} cheated items` : ""}`}
               </div>
             )}
+
+            {character && (
+              <div className="mt-6 flex flex-wrap items-center gap-6">
+                <Ring icon={Heart} label="Health" value={Math.round(character.max_hp)} frac={1} color="#ef4444" />
+                <Ring icon={Zap} label="Stamina" value={Math.round(character.stamina)} frac={1} color="#f59e0b" />
+                <Ring icon={Sparkles} label="Eitr" value={Math.round(character.max_eitr)} frac={character.max_eitr > 0 ? 1 : 0} color="#a855f7" />
+                <div className="h-14 w-px bg-white/10 hidden sm:block" />
+                <Ring icon={Crown} label="Forsaken" value={bossCount} of={BOSSES.length} frac={bossCount / BOSSES.length} color="#c08a26" />
+                <Ring icon={Trophy} label="Achievements" value={ach.earned} of={ach.total || undefined} frac={ach.total ? ach.earned / ach.total : 0} color="#22c55e" />
+              </div>
+            )}
+
+            <div className="mt-6 flex flex-wrap gap-2">
+              <button onClick={() => navigate("/player-data")} className="dash-cta">Open the full saga <ChevronRight className="w-4 h-4" /></button>
+              <button onClick={() => navigate("/map")} className="dash-cta-ghost"><MapIcon className="w-4 h-4" /> World map</button>
+            </div>
           </div>
-
-          {/* Mod updates */}
-          {availableUpdates > 0 && (
-            <button
-              onClick={() => navigate("/mods")}
-              className="w-full glass rounded-2xl p-5 border-brand-500/30 bg-brand-500/5 hover:bg-brand-500/10 transition-colors text-left group"
-            >
-              <div className="flex items-center gap-2 mb-2">
-                <Flame className="w-4 h-4 text-brand-400 group-hover:scale-110 transition-transform" />
-                <span className="text-[11px] font-semibold text-brand-400 uppercase tracking-wider">
-                  Updates Ready
-                </span>
-              </div>
-              <div className="text-3xl font-norse font-bold text-brand-300 leading-none">
-                {availableUpdates}
-              </div>
-              <div className="text-[10px] text-zinc-400 mt-1 group-hover:text-zinc-300">
-                Click to install →
-              </div>
-            </button>
-          )}
         </div>
-      </div>
+      </section>
 
-      {/* ─── ACHIEVEMENTS ─── */}
+      {/* ─── SAGA CARDS (shared with Player Data) ─── */}
+      {character && <KpiCards character={character} enemies={enemies} />}
+
+      {/* ─── THE JOURNEY: nine biomes, eight Forsaken ─── */}
       {character && (
-        <div>
-          <h2 className="font-norse font-bold text-xl text-zinc-200 tracking-wide mb-3">
-            Achievements
-          </h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            <AchievementCard
-              icon={Crown}
-              label="Bosses Defeated"
-              value={bossesDefeated}
-              max={TOTAL_BOSSES}
-              hint={bossesDefeated === TOTAL_BOSSES ? "All Forsaken fallen" : `${TOTAL_BOSSES - bossesDefeated} remain`}
-              color="text-amber-300"
-              ringColor="ring-amber-500/30"
-            />
-            <AchievementCard
-              icon={Award}
-              label="Trophies Earned"
-              value={character.trophies.length}
-              max={TOTAL_TROPHIES}
-              hint={character.trophies.length >= TOTAL_TROPHIES ? "Every head hung in the hall" : `${TOTAL_TROPHIES - character.trophies.length} to claim`}
-              color="text-yellow-300"
-              ringColor="ring-yellow-500/30"
-            />
-            <AchievementCard
-              icon={Wrench}
-              label="Crafts Forged"
-              value={character.crafts}
-              hint="Hands of the smith"
-              color="text-orange-300"
-              ringColor="ring-orange-500/30"
-            />
-            <AchievementCard
-              icon={BookOpen}
-              label="Recipes Mastered"
-              value={knownRecipes}
-              max={TOTAL_RECIPES}
-              hint={`${character.known_materials.length} materials known`}
-              color="text-cyan-300"
-              ringColor="ring-cyan-500/30"
-            />
-            <AchievementCard
-              icon={Scroll}
-              label="Runestones Read"
-              value={character.known_texts.length}
-              hint="Whispers of the old gods"
-              color="text-purple-300"
-              ringColor="ring-purple-500/30"
-            />
-            <AchievementCard
-              icon={Compass}
-              label="Worlds Explored"
-              value={character.world_count}
-              hint={character.world_count === 1 ? "One world wandered" : "Worlds wandered"}
-              color="text-emerald-300"
-              ringColor="ring-emerald-500/30"
-            />
+        <section className="glass rounded-3xl border border-white/5 p-6">
+          <SectionTitle title="Journey through the Tenth World" right={`${JOURNEY.filter((j) => walked.has(j.biome)).length} / ${BIOME_ORDER.length} biomes walked · ${bossCount} / ${BOSSES.length} Forsaken fallen`} />
+          <div className="relative mt-5">
+            <div className="absolute left-6 right-6 top-[38px] h-[3px] rounded-full bg-white/5" />
+            <div className="absolute left-6 top-[38px] h-[3px] rounded-full dash-trail"
+              style={{ width: `calc((100% - 48px) * ${Math.max(0, JOURNEY.map((j) => walked.has(j.biome)).lastIndexOf(true)) / (JOURNEY.length - 1)})` }} />
+            <div className="relative grid grid-cols-9 gap-1">
+              {JOURNEY.map((j) => {
+                const seen = walked.has(j.biome);
+                const boss = j.boss !== undefined ? BOSSES[j.boss] : undefined;
+                const down = j.boss !== undefined && beaten[j.boss];
+                const img = boss ? (boss.trophy ? `/icons/${boss.trophy}.png` : "/icons/CrownJewel.png") : null;
+                return (
+                  <button key={j.biome} onClick={() => openBiome(j.biome)} title={`${j.biome}${boss ? ` · ${boss.name}${down ? " (defeated)" : ""}` : ""}`}
+                    className="group flex flex-col items-center text-center">
+                    <div className={cn("relative w-[76px] h-[76px] rounded-2xl flex items-center justify-center border transition-all duration-300 group-hover:-translate-y-1",
+                      seen ? "border-white/15" : "border-white/5 opacity-40 grayscale")}
+                      style={{ background: seen ? `radial-gradient(circle at 50% 35%, ${j.hue}33, transparent 70%), rgba(0,0,0,0.25)` : "rgba(0,0,0,0.25)", boxShadow: seen ? `0 0 24px ${j.hue}26` : undefined }}>
+                      {img ? <img src={img} alt="" className={cn("w-12 h-12 object-contain drop-shadow-lg", !down && "opacity-50 saturate-0")} />
+                           : <Globe className="w-8 h-8" style={{ color: seen ? j.hue : undefined }} />}
+                      {(boss ? down : seen) && <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-500 text-[10px] text-zinc-950 font-bold flex items-center justify-center shadow">✓</span>}
+                    </div>
+                    <div className="mt-2 text-[11px] font-semibold leading-tight" style={{ color: seen ? j.hue : undefined }}>{j.biome}</div>
+                    <div className="text-[10px] text-zinc-500 leading-tight">{boss ? boss.name : seen ? "Sailed" : "—"}</div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+        </section>
+      )}
+
+      {/* ─── DISCIPLINES + ACHIEVEMENTS ─── */}
+      {character && (
+        <div className="grid grid-cols-1 xl:grid-cols-[1.4fr_1fr] gap-5">
+          <section className="glass rounded-3xl border border-white/5 p-6">
+            <SectionTitle title="Strongest disciplines" right={`${skillSum.toLocaleString()} total`} />
+            <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {skills.map((s) => {
+                const Icon = SKILL_ICON[s.name] ?? Swords;
+                return (
+                  <div key={s.name} className="flex items-center gap-3 rounded-2xl bg-black/20 border border-white/5 p-3">
+                    <Ring icon={Icon} value={Math.floor(s.level)} frac={Math.min(1, s.level / 100)} color="#d4a03a" size={56} />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-zinc-200 truncate">{prettySkill(s.name)}</div>
+                      <div className="text-[11px] text-zinc-500">{s.level >= 100 ? "Mastered" : `${Math.floor(s.level)} / 100`}</div>
+                    </div>
+                  </div>
+                );
+              })}
+              {skills.length === 0 && <div className="text-sm text-zinc-500">No skills trained yet.</div>}
+            </div>
+          </section>
+
+          <section className="glass rounded-3xl border border-white/5 p-6">
+            <SectionTitle title="Achievements" right={`${ach.earned} / ${ach.total}`} />
+            <div className="mt-4 h-2.5 rounded-full bg-white/5 overflow-hidden">
+              <div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400" style={{ width: `${ach.total ? (ach.earned / ach.total) * 100 : 0}%` }} />
+            </div>
+            <div className="mt-4 space-y-3">
+              {nextAch.map((a) => (
+                <div key={a.def.id} className="flex items-center gap-3">
+                  {a.def.icon ? <img src={`/achievements/icons/${a.def.icon}`} alt="" className="w-9 h-9 rounded-lg" /> : <Trophy className="w-9 h-9 text-zinc-600" />}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex justify-between text-xs"><span className="text-zinc-200 font-semibold truncate">{a.def.name}</span><span className="text-zinc-500">{Math.round(a.progress * 100)}%</span></div>
+                    <div className="mt-1 h-1.5 rounded-full bg-white/5 overflow-hidden"><div className="h-full bg-brand-500" style={{ width: `${a.progress * 100}%` }} /></div>
+                  </div>
+                </div>
+              ))}
+              {nextAch.length === 0 && <div className="text-xs text-zinc-500">Nothing under way - every started achievement is earned.</div>}
+            </div>
+            <button onClick={() => navigate("/player-data")} className="mt-4 text-[11px] text-brand-400 hover:text-brand-300">All achievements →</button>
+          </section>
         </div>
       )}
 
-      {/* ─── QUICK ACTIONS ─── */}
-      <div>
-        <h2 className="font-norse font-bold text-xl text-zinc-200 tracking-wide mb-3">
-          Forge &amp; Prepare
-        </h2>
+      {/* ─── MODS & FORGE ─── */}
+      <section className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-5">
+        <div className="glass rounded-3xl border border-white/5 p-6">
+          <SectionTitle title={profile ? profile.name : "No profile"} right="profile" />
+          <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+            <Stat label="Mods" value={mods.length} />
+            <Stat label="Updates" value={updates} accent={updates > 0} />
+            <Stat label="Recipes" value={recipes} of={TOTAL_RECIPES} />
+          </div>
+          {sessionUpdatedMods.length > 0 && (
+            <div className="mt-4">
+              <div className="text-[10px] uppercase tracking-wider text-emerald-400 mb-1.5">Just updated</div>
+              <div className="flex flex-wrap gap-1.5">{sessionUpdatedMods.map((m) => <span key={m} className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">{m}</span>)}</div>
+            </div>
+          )}
+          {!activeProfileId && <button onClick={() => navigate("/profiles")} className="dash-cta mt-4">Create a profile <ChevronRight className="w-4 h-4" /></button>}
+        </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <ActionTile
-            to="/mods"
-            icon={Package}
-            title="Mods"
-            subtitle="Manage installed"
-            color="text-brand-400"
-            glowColor="brand"
-            badge={availableUpdates > 0 ? `${availableUpdates}` : undefined}
-          />
-          <ActionTile
-            to="/browse"
-            icon={Globe}
-            title="Browse"
-            subtitle="Thunderstore"
-            color="text-cyan-400"
-            glowColor="cyan"
-          />
-          <ActionTile
-            to="/config"
-            icon={Settings2}
-            title="Config"
-            subtitle="Tune mods"
-            color="text-purple-400"
-            glowColor="purple"
-          />
-          <ActionTile
-            to="/trainer"
-            icon={Gamepad2}
-            title="Trainer"
-            subtitle="Godlike toggles"
-            color="text-red-400"
-            glowColor="red"
-          />
+          <Tile to="/mods" icon={Package} title="Mods" sub={updates > 0 ? `${updates} updates ready` : "Manage installed"} hue="#c08a26" badge={updates} />
+          <Tile to="/browse" icon={Globe} title="Browse" sub="Thunderstore" hue="#22d3ee" />
+          <Tile to="/config" icon={Settings2} title="Config" sub="Tune your mods" hue="#a78bfa" />
+          <Tile to="/trainer" icon={Gamepad2} title="Trainer" sub="Godlike toggles" hue="#f87171" />
+          <Tile to="/valheim-data" icon={Crown} title="Valheim Data" sub="Every item & creature" hue="#facc15" />
+          <Tile to="/map" icon={MapIcon} title="World Map" sub="Your seed, mapped" hue="#34d399" />
+          <Tile to="/player-data" icon={Users} title="Player Data" sub="The full saga" hue="#60a5fa" />
+          <Tile to="/bugs" icon={Bug} title="MegaBugs" sub="Report & track" hue="#fb7185" />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ─── pieces ───────────────────────────────────────────────────────────────
+
+function SectionTitle({ title, right }: { title: string; right?: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 className="dash-title font-norse font-bold text-2xl tracking-wide text-zinc-100">{title}</h2>
+      {right && <span className="text-[11px] text-zinc-500 uppercase tracking-wider">{right}</span>}
+    </div>
+  );
+}
+
+/** A ring gauge: conic progress round an icon, the value under it. */
+function Ring({ icon: Icon, label, value, of, frac, color, size = 64 }: { icon: typeof Heart; label?: string; value: number; of?: number; frac: number; color: string; size?: number }) {
+  const deg = Math.round(Math.max(0, Math.min(1, frac)) * 360);
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <div className="relative rounded-full p-[3px]" style={{ width: size, height: size, background: `conic-gradient(${color} ${deg}deg, rgba(255,255,255,0.07) ${deg}deg)` }}>
+        <div className="w-full h-full rounded-full bg-zinc-950/90 flex flex-col items-center justify-center">
+          <Icon className="w-3.5 h-3.5 opacity-80" style={{ color }} />
+          <span className="text-sm font-bold text-zinc-100 leading-none mt-0.5">{value}{of ? <span className="text-[9px] text-zinc-500">/{of}</span> : null}</span>
         </div>
       </div>
-
-      {/* ─── RECENT SESSION UPDATES ─── */}
-      {sessionUpdatedMods.length > 0 && (
-        <div className="glass rounded-2xl p-5 border-emerald-500/20 bg-emerald-500/[0.03]">
-          <div className="flex items-center gap-2 mb-2">
-            <Sparkles className="w-4 h-4 text-emerald-400" />
-            <span className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">
-              Just Updated
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {sessionUpdatedMods.map((m) => (
-              <span
-                key={m}
-                className="text-[11px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20"
-              >
-                {m}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ─── No-profile call to action ─── */}
-      {!activeProfileId && (
-        <div className="glass rounded-2xl p-6 border-brand-500/30 bg-brand-500/5">
-          <h3 className="font-norse font-bold text-2xl text-brand-400 mb-1">
-            Begin your Saga
-          </h3>
-          <p className="text-sm text-zinc-400 mb-4">
-            Forge a profile to ready your mods for the Tenth World.
-          </p>
-          <button
-            onClick={() => navigate("/profiles")}
-            className="px-4 py-2 rounded-lg bg-brand-500 text-zinc-950 font-semibold text-sm hover:bg-brand-400 transition-colors"
-          >
-            Create Profile
-          </button>
-        </div>
-      )}
+      {label && <span className="text-[10px] uppercase tracking-wider text-zinc-500">{label}</span>}
     </div>
   );
 }
 
-// ─── Sub-components ──────────────────────────────────────────────
-
-function HeroStat({
-  icon: Icon,
-  label,
-  value,
-  color,
-}: {
-  icon: typeof Package;
-  label: string;
-  value: number;
-  color: string;
-}) {
+function Stat({ label, value, of, accent }: { label: string; value: number; of?: number; accent?: boolean }) {
   return (
-    <div className="text-center">
-      <Icon className={`w-4 h-4 ${color} mx-auto mb-1 opacity-80`} />
-      <div className={`font-norse font-bold text-3xl leading-none ${color}`}>{value}</div>
-      <div className="text-[10px] text-zinc-500 uppercase tracking-wider mt-1">{label}</div>
+    <div className="rounded-2xl bg-black/20 border border-white/5 py-3">
+      <div className={cn("font-extrabold text-[28px] tabular-nums tracking-tight leading-none", accent ? "text-brand-300" : "text-zinc-100")}>{value}{of ? <span className="text-xs text-zinc-500">/{of}</span> : null}</div>
+      <div className="text-[10px] uppercase tracking-wider text-zinc-500 mt-1">{label}</div>
     </div>
   );
 }
 
-function Vital({
-  icon: Icon,
-  label,
-  value,
-  max,
-  color,
-  textColor,
-}: {
-  icon: typeof Heart;
-  label: string;
-  value: number;
-  max: number;
-  color: string;
-  textColor: string;
-}) {
-  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
-  return (
-    <div>
-      <div className="flex items-center gap-1.5 mb-1">
-        <Icon className={`w-3 h-3 ${textColor}`} />
-        <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">{label}</span>
-      </div>
-      <div className="h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-        <div
-          className={`h-full bg-gradient-to-r ${color} rounded-full transition-all duration-500`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <div className={`text-lg font-norse font-bold leading-none mt-1.5 ${textColor}`}>
-        {value}
-        <span className="text-xs text-zinc-600 ml-1">/ {max}</span>
-      </div>
-    </div>
-  );
-}
-
-function SagaStat({
-  icon: Icon,
-  label,
-  value,
-  suffix,
-  color,
-}: {
-  icon: typeof Skull;
-  label: string;
-  value: number | string;
-  suffix?: string;
-  color: string;
-}) {
-  return (
-    <div className="bg-zinc-800/30 rounded-lg p-2.5 border border-zinc-800/40">
-      <Icon className={`w-3.5 h-3.5 ${color} mb-1.5`} />
-      <div className={`font-norse font-bold text-2xl leading-none ${color}`}>
-        {value}
-        {suffix && <span className="text-sm text-zinc-600 ml-1">{suffix}</span>}
-      </div>
-      <div className="text-[9px] text-zinc-500 uppercase tracking-wider mt-1">{label}</div>
-    </div>
-  );
-}
-
-const GLOW_CLASSES: Record<string, string> = {
-  brand: "hover:border-brand-500/40 hover:bg-brand-500/[0.06]",
-  cyan: "hover:border-cyan-500/40 hover:bg-cyan-500/[0.06]",
-  purple: "hover:border-purple-500/40 hover:bg-purple-500/[0.06]",
-  red: "hover:border-red-500/40 hover:bg-red-500/[0.06]",
-};
-
-function AchievementCard({
-  icon: Icon,
-  label,
-  value,
-  max,
-  hint,
-  color,
-  ringColor,
-}: {
-  icon: typeof Crown;
-  label: string;
-  value: number;
-  max?: number;
-  hint?: string;
-  color: string;
-  ringColor: string;
-}) {
-  const complete = max != null && value >= max;
-  return (
-    <div
-      className={cn(
-        "glass rounded-2xl p-5 border-zinc-800/50 relative overflow-hidden transition-all",
-        complete && `ring-1 ${ringColor}`
-      )}
-    >
-      {complete && (
-        <div className="absolute top-2 right-2 text-[8px] font-bold uppercase tracking-wider text-amber-400 bg-amber-500/15 border border-amber-500/30 rounded-full px-2 py-0.5">
-          Complete
-        </div>
-      )}
-      <Icon className={`w-5 h-5 ${color} mb-3 opacity-80`} />
-      <div className={`font-norse font-bold text-3xl leading-none ${color}`}>
-        {value}
-        {max != null && <span className="text-sm text-zinc-600 ml-1">/ {max}</span>}
-      </div>
-      <div className="text-[10px] text-zinc-400 uppercase tracking-wider mt-2 font-semibold">{label}</div>
-      {hint && <div className="text-[10px] text-zinc-500 mt-0.5">{hint}</div>}
-    </div>
-  );
-}
-
-function ActionTile({
-  to,
-  icon: Icon,
-  title,
-  subtitle,
-  color,
-  glowColor,
-  badge,
-}: {
-  to: string;
-  icon: typeof Package;
-  title: string;
-  subtitle: string;
-  color: string;
-  glowColor: string;
-  badge?: string;
-}) {
+function Tile({ to, icon: Icon, title, sub, hue, badge }: { to: string; icon: typeof Package; title: string; sub: string; hue: string; badge?: number }) {
   const navigate = useNavigate();
   return (
-    <button
-      onClick={() => navigate(to)}
-      className={`glass rounded-2xl p-5 text-left border-zinc-800/50 transition-all duration-200 group relative ${GLOW_CLASSES[glowColor]}`}
-    >
-      {badge && (
-        <span className="absolute top-3 right-3 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-brand-500 text-zinc-950">
-          {badge}
-        </span>
-      )}
-      <Icon className={`w-6 h-6 ${color} mb-3 group-hover:scale-110 transition-transform`} />
-      <h3 className="font-norse font-bold text-xl text-zinc-100 tracking-wide leading-none">
-        {title}
-      </h3>
-      <p className="text-[11px] text-zinc-500 mt-1">{subtitle}</p>
+    <button onClick={() => navigate(to)} className="glass dash-tile group relative rounded-2xl border border-white/5 p-4 text-left overflow-hidden">
+      <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ background: `radial-gradient(circle, ${hue}33, transparent 70%)` }} />
+      <Icon className="w-6 h-6 transition-transform duration-300 group-hover:scale-110" style={{ color: hue }} />
+      <div className="mt-3 font-norse font-bold text-lg text-zinc-100 leading-none">{title}</div>
+      <div className="text-[11px] text-zinc-500 mt-1">{sub}</div>
+      {badge ? <span className="absolute top-3 right-3 min-w-5 h-5 px-1.5 rounded-full bg-brand-500 text-zinc-950 text-[10px] font-bold flex items-center justify-center">{badge}</span> : null}
     </button>
   );
 }

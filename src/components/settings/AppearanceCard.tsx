@@ -23,6 +23,8 @@ export function AppearanceCard() {
   const setMotion = useThemeStore((s) => s.setMotion);
   const setIntensity = useThemeStore((s) => s.setIntensity);
   const setSync = useThemeStore((s) => s.setSync);
+  const ui = useThemeStore((s) => s.ui);
+  const setUi = useThemeStore((s) => s.setUi);
 
   const cur = THEMES[findThemeIndex(theme)];
 
@@ -35,6 +37,38 @@ export function AppearanceCard() {
       <p className="text-xs text-zinc-500">
         Skin MegaLoad in any of Valheim's biomes, with an optional ambient animation drifting behind the panels.
       </p>
+
+      {/* Interface style: Modern glass, or Valheim's own carved-wood panels */}
+      <div className="space-y-2">
+        <label className="text-[11px] uppercase tracking-wide text-zinc-500 font-medium">Interface style</label>
+        <div className="grid grid-cols-2 gap-3">
+          {([
+            { id: "modern", name: "Modern", desc: "Glass panels over the biome backdrop" },
+            { id: "valheim", name: "Valheim", desc: "Carved wood and gold, like the game's own menus" },
+          ] as const).map((o) => (
+            <button
+              key={o.id}
+              onClick={() => setUi(o.id)}
+              className={cn(
+                "text-left rounded-lg border p-2.5 transition-colors",
+                ui === o.id ? "border-brand-500 bg-brand-500/10" : "border-zinc-800/60 bg-zinc-900/40 hover:border-zinc-700"
+              )}
+            >
+              <div className={cn("h-14 rounded-md mb-2 border overflow-hidden relative", o.id === "valheim" ? "vh-swatch border-[#6e5232]" : "border-white/10")}
+                style={o.id === "modern" ? { background: "linear-gradient(135deg, #0a0f1a, #1e2740 60%, #c08a26)" } : undefined}>
+                {o.id === "modern"
+                  ? <div className="absolute inset-2 rounded-md bg-white/10 backdrop-blur border border-white/15" />
+                  : <div className="absolute left-2 top-2 font-averia text-[13px]" style={{ color: "#f0c674" }}>Household</div>}
+              </div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
+                {ui === o.id && <Check className="w-3 h-3 text-brand-400" />}
+                {o.name}
+              </div>
+              <div className="text-[10px] text-zinc-500 mt-0.5">{o.desc}</div>
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Theme picker */}
       <div className="space-y-2">

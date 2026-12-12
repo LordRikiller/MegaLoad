@@ -57,7 +57,7 @@ export function KpiCards({ character: c, enemies }: { character: CharacterData; 
     <div className="grid grid-cols-7 gap-3 pt-5">
       {cards.map((k) => (
         <div key={k.label} title={k.title}
-          className="relative rounded-2xl p-3.5 min-h-[128px] border border-white/[.07]"
+          className="kpi-card relative rounded-2xl p-3.5 min-h-[128px] border border-white/[.07]"
           style={{
             background: `radial-gradient(circle at 88% 6%, ${k.color}3d, transparent 58%), linear-gradient(160deg, rgba(30,39,64,.88), rgba(14,20,34,.9))`,
             boxShadow: "inset 0 1px 0 rgba(255,255,255,.07), 0 10px 26px rgba(0,0,0,.4)",

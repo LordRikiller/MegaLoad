@@ -5,6 +5,7 @@ import {
   applyPrefs,
   type ThemePrefs,
   type Intensity,
+  type UiStyle,
 } from "../theme/apply";
 import { findThemeIndex, THEMES } from "../theme/themes";
 import { syncPullTheme, syncPushTheme } from "../lib/tauri-api";
@@ -15,6 +16,7 @@ interface ThemeState extends ThemePrefs {
   setAnim: (i: number) => void;
   setMotion: (m: boolean) => void;
   setIntensity: (v: Intensity) => void;
+  setUi: (v: UiStyle) => void;
   setSync: (on: boolean) => Promise<void>;
   /** Pull the cloud theme and adopt it (no-op if theme sync is off or none exists). */
   pullThemeFromCloud: () => Promise<void>;
@@ -44,6 +46,7 @@ function pick(s: ThemePrefs): ThemePrefs {
     motion: s.motion,
     intensity: s.intensity,
     sync: s.sync,
+    ui: s.ui,
   };
 }
 
@@ -70,6 +73,7 @@ export const useThemeStore = create<ThemeState>((set, get) => {
     setAnim: (i) => commit({ anim: i }),
     setMotion: (m) => commit({ motion: m }),
     setIntensity: (v) => commit({ intensity: v }),
+    setUi: (v) => commit({ ui: v }),
 
     setSync: async (on) => {
       commit({ sync: on }, false);
