@@ -338,6 +338,34 @@ for (const r of recipes) {
   if (VENDOR_ONLY_PREFABS.has(r.item)) continue;  // Skip vendor-only fake recipes
   recipeMap[r.item] = r;
 }
+
+// ── Upgrade-only recipes (Recipe.m_noCraftOnlyUpgrade) ──
+// 1.0's Frost Foundry gear (Nord weapons and shields, the Protector / Vanguard /
+// Caller armour, Spirit Caller and the other Deep North staves) keeps a Recipe at
+// the Black Forge / Galdr Table, but it is flagged m_noCraftOnlyUpgrade:
+// InventoryGui.UpdateRecipeList skips it in the Craft tab, so it only UPGRADES.
+// The item itself is cast at the Frost Foundry from a "Cast:" item. Showing that
+// recipe as a craft charged the Cast's materials twice and filed the gear under
+// the forge instead of the Foundry. Ticket 20261212-114000-8bc2306d.
+// MegaDataExtractor 1.16.0+ dumps the flag; older dumps fall back to the shape it
+// always has: the recipe's item is a station conversion OUTPUT whose INPUT has a
+// recipe of its own (the Cast). Bronze (a Forge recipe AND Scrap Bronze at the
+// Smelter) fails that test, as it should: Scrap Bronze is found, not crafted.
+// The 1.0.7 bundles were checked against this: 28 flagged recipes, all matched.
+const DUMP_HAS_UPGRADE_FLAG = recipes.some((r) => "noCraftOnlyUpgrade" in r);
+const UPGRADE_ONLY_ITEMS = new Set();
+{
+  const recipeItems = new Set(recipes.map((r) => r.item));
+  const castRoutes = new Set();
+  for (const st of raw.stations || []) {
+    for (const c of st.conversions || []) {
+      if (c.from && c.to && c.from !== c.to && recipeItems.has(c.from)) castRoutes.add(c.to);
+    }
+  }
+  for (const r of recipes) {
+    if (DUMP_HAS_UPGRADE_FLAG ? r.noCraftOnlyUpgrade : castRoutes.has(r.item)) UPGRADE_ONLY_ITEMS.add(r.item);
+  }
+}
 // ── Link mead final products to their base recipes ──
 // Final meads (MeadBugRepellent) have no recipe; only MeadBase* items do.
 // Map each final product → its base's recipe so it shows station + ingredients.
@@ -2166,7 +2194,10 @@ for (const item of items) {
   const itemDrops = dropLookup[item.prefab];
   const biomes = guessBiomes(item.prefab, recipe);
   
-  const recipeIngredients = recipe ? recipe.resources
+  // Upgrade-only (see UPGRADE_ONLY_ITEMS): no base craft, no crafting station;
+  // the recipe still drives upgradeCosts, at upgradeStation.
+  const upgradeOnly = !!recipe && UPGRADE_ONLY_ITEMS.has(item.prefab);
+  const recipeIngredients = recipe && !upgradeOnly ? recipe.resources
     .filter(r => r.item && r.amount > 0)
     .map(r => ({
       id: r.item,
@@ -2255,6 +2286,7 @@ for (const item of items) {
     station: COOKING_STATION_ITEMS.has(item.prefab) ? "Cooking Station"
            : IRON_COOKING_STATION_ITEMS.has(item.prefab) ? "Iron Cooking Station"
            : STONE_OVEN_ITEMS.has(item.prefab) ? "Stone Oven"
+           : upgradeOnly ? ""
            : (recipe
                // Final meads inherit a MeadBase's Mead-Ketill recipe but are
                // produced at the Fermenter. MeadBase items themselves stay at
@@ -2265,7 +2297,8 @@ for (const item of items) {
                    ? "Fermenter"
                    : mapStation(recipe.craftingStation))
                : ""),
-    stationLevel: recipe ? recipe.minStationLevel : 0,
+    stationLevel: recipe && !upgradeOnly ? recipe.minStationLevel : 0,
+    ...(upgradeOnly ? { upgradeStation: mapStation(recipe.craftingStation) } : {}),
     maxQuality: isClothing ? 1 : item.maxQuality,
     stack: feastMat ? feastMat.stack : item.maxStackSize,
     weight: item.weight,
@@ -3662,18 +3695,46 @@ const RAW_OVERRIDES = new Set(["Oat"]);
 const MATERIAL_TYPE_FIXES = new Set(["BarleyFlour", "OatFlour"]);
 const NON_MATERIAL_TYPES = new Set(["Weapon", "Armor", "Clothing", "Tool", "Ammo", "BuildPiece", "Creature", "WorldObject"]);
 
+// Hand-kept processing-station descriptions/biomes/icons; conversions and fuel
+// come from the dump wherever it has them (see processingStations below).
+const PS_PATH = path.join(__dirname, "processing-stations.json");
+const PS_FALLBACK = JSON.parse(fs.readFileSync(PS_PATH, "utf-8"));
+
+// A station's routes as { from, to, amount }. A FUEL-ONLY Smelter (1.0's Frigid
+// Kiln: m_maxOre 0, Ice as m_fuelItem, one conversion with m_from == null)
+// burns m_fuelPerProduct fuel per output, so its fuel IS the input: 5 Ice -> 1
+// Liquid Frost. MegaDataExtractor < 1.16.0 dropped that null-source row, so the
+// kiln dumped `conversions: []` and Liquid Frost came out as a raw "Pickup" with
+// no maker; the hand-kept processing-stations.json entry stands in for it until
+// a fresh dump carries `from: ""`. Ticket 20261212-114000-8bc2306d.
+function stationRoutes(st) {
+  const out = [];
+  for (const c of st.conversions || []) {
+    if (!c.to) continue;
+    if (c.from) out.push({ from: c.from, to: c.to, amount: 1 });
+    else if (st.fuelItem) out.push({ from: st.fuelItem, to: c.to, amount: st.fuelPerProduct || 1 });
+  }
+  if (!out.length && st.kind === "Smelter" && st.fuelItem && !st.maxOre) {
+    const hand = PS_FALLBACK.find((p) => p.prefab === st.prefab);
+    for (const c of (hand && hand.conversions) || []) {
+      out.push({ from: c.inputId, to: c.outputId, amount: c.inputAmount || 1 });
+    }
+  }
+  return out;
+}
+
 const producedByMap = {};
 for (const st of DUMP_STATIONS) {
   if (COOKING_STATION_PREFABS[st.prefab]) continue; // these get a synthetic recipe instead
   const stationName = loc(st.name) || st.prefab;
-  for (const c of st.conversions || []) {
-    if (!c.from || !c.to || c.from === c.to || RAW_OVERRIDES.has(c.to)) continue;
+  for (const c of stationRoutes(st)) {
+    if (c.from === c.to || RAW_OVERRIDES.has(c.to)) continue;
     const prev = producedByMap[c.to];
     const preferred = PRODUCED_BY_PREFERRED[c.to];
     if (prev && !(preferred && c.from === preferred && prev.inputs[0].id !== preferred)) continue;
     producedByMap[c.to] = {
       station: stationName,
-      inputs: [{ id: c.from, name: loc(findItemName(c.from)), amount: 1 }],
+      inputs: [{ id: c.from, name: loc(findItemName(c.from)), amount: c.amount }],
       output: 1,
     };
   }
@@ -3740,11 +3801,11 @@ for (const e of converted) {
 // Every factory route counts, not just the one producedBy picked — the Frost
 // Foundry turns each Cast into its Nord weapon, Scrap Bronze smelts to Bronze.
 for (const st of DUMP_STATIONS) {
-  for (const c of st.conversions || []) {
+  for (const c of stationRoutes(st)) {
     // Skip routes into a RAW_OVERRIDES crop: Oats are harvested, so the 1.0
     // Windmill's Oat Seeds → Oats entry must not make the seeds a food input.
     if (RAW_OVERRIDES.has(c.to)) continue;
-    if (c.from && c.to && c.from !== c.to && allById[c.from] && allById[c.to]) addConsumer(c.from, c.to);
+    if (c.from !== c.to && allById[c.from] && allById[c.to]) addConsumer(c.from, c.to);
   }
 }
 for (const [finalId, baseRecipe] of Object.entries(MEAD_BASE_MAP)) {
@@ -3954,20 +4015,23 @@ const FACETS = [
 // scripts/processing-stations.json, with conversions and fuel taken from the
 // dump wherever it has the station — so Gold Ore → Bloodgold, Oat → Oat Flour
 // and the Eitr Refinery's Soft-Tissue-in / Sap-as-fuel come from the game.
-const PS_PATH = path.join(__dirname, "processing-stations.json");
-const PS_FALLBACK = JSON.parse(fs.readFileSync(PS_PATH, "utf-8"));
 const dumpStationByPrefab = Object.fromEntries(DUMP_STATIONS.map((s) => [s.prefab, s]));
 const itemName = (id) => (allById[id] && allById[id].name) || loc(findItemName(id)) || id;
 const processingStations = PS_FALLBACK.map((ps) => {
   const st = dumpStationByPrefab[ps.prefab];
-  if (!st || !(st.conversions || []).length) return ps;
+  const routes = st ? stationRoutes(st) : [];
+  if (!routes.length) return ps;
   const seen = new Set();
   const conversions = [];
-  for (const c of st.conversions) {
+  for (const c of routes) {
     const key = c.from + ">" + c.to;
-    if (!c.from || !c.to || seen.has(key)) continue;
+    if (seen.has(key)) continue;
     seen.add(key);
-    conversions.push({ inputId: c.from, inputName: itemName(c.from), outputId: c.to, outputName: itemName(c.to) });
+    conversions.push({
+      inputId: c.from, inputName: itemName(c.from),
+      ...(c.amount > 1 ? { inputAmount: c.amount } : {}),
+      outputId: c.to, outputName: itemName(c.to),
+    });
   }
   const fuels = st.fuelItem ? [{ name: itemName(st.fuelItem), id: st.fuelItem }] : undefined;
   return { ...ps, conversions, ...(fuels ? { fuels } : { fuels: undefined }) };
@@ -4109,6 +4173,7 @@ export interface ValheimItem {
   source: string[];     // How to obtain: "Mining", "Looting", "Crafting", etc.
   station: string;      // Crafting station: "Forge", "Workbench", "Cauldron", ""
   stationLevel: number; // Min station level required (0 = none)
+  upgradeStation?: string; // Upgrade-only recipe (m_noCraftOnlyUpgrade): where it upgrades; it is made elsewhere (Nord gear -> Frost Foundry)
   maxQuality: number;   // Max upgrade level (1 = no upgrades)
   stack: number;        // Max stack size
   weight: number;       // Weight per unit

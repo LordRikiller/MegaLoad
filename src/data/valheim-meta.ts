@@ -5,7 +5,7 @@ import type { ValheimMeta } from "./valheimMeta";
 
 export const BUNDLED_VALHEIM_META: ValheimMeta = {
   "schema": 1,
-  "generated": "2026-12-11T22:22:01.887Z",
+  "generated": "2026-12-12T00:42:41.618Z",
   "facets": [
     {
       "id": "itemClass",
@@ -396,9 +396,31 @@ export const BUNDLED_VALHEIM_META: ValheimMeta = {
       ]
     },
     {
+      "name": "Frigid Kiln",
+      "prefab": "piece_FrostKiln",
+      "description": "Deep North kiln that makes Liquid Frost, the fuel the Frost Foundry burns. It has no ore slot: Ice is loaded as its fuel, and every 5 Ice becomes one Liquid Frost.",
+      "biome": "Deep North",
+      "fuels": [
+        {
+          "name": "Ice",
+          "id": "Ice"
+        }
+      ],
+      "conversions": [
+        {
+          "inputId": "Ice",
+          "inputName": "Ice",
+          "inputAmount": 5,
+          "outputId": "FrozenFuel",
+          "outputName": "Liquid Frost"
+        }
+      ],
+      "icon": "piece_FrostKiln"
+    },
+    {
       "name": "Frost Foundry",
       "prefab": "piece_FrostFoundry",
-      "description": "Deep North foundry that casts Bloodgold gear. Craft a Cast at the Black Forge from Bloodgold, Timberwood and the matching Mould, then let the foundry turn it into the finished Nord weapon, shield, armour or Intricate Key. Burns Liquid Frost.",
+      "description": "Deep North foundry that casts Bloodgold gear. Craft a Cast at the Black Forge (or the Galdr Table for the Caller set and the staves) from Bloodgold and the matching Mould, then let the foundry turn it into the finished Nord weapon, shield, Deep North armour, staff or Intricate Key. Burns Liquid Frost from the Frigid Kiln. The finished gear is upgraded back at the forge or table, never crafted there.",
       "biome": "Deep North",
       "conversions": [
         {

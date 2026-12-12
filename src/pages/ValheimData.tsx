@@ -81,6 +81,9 @@ import {
   type CartMaterial,
   CRAFTABLE_TYPES,
   getProcessingStationForOutput,
+  getProcessingStationForPiece,
+  getStationsFuelledBy,
+  getProcessedInto,
   getItemSource,
   VENDORS,
   VENDOR_LIST,
@@ -1959,6 +1962,13 @@ function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void })
   // When this item IS a crafting station's build piece, list its upgrade pieces.
   const ownStation = Object.keys(STATION_ICONS).find((s) => STATION_ICONS[s] === item.id);
   const stationUpgrades = ownStation ? getStationUpgrades(ownStation) : [];
+  const ownStationItemCount = ownStation ? getStationItems(ownStation).length : 0;
+  // When this item IS a factory's build piece (Smelter, Frost Foundry...), its
+  // fuel and conversions; and the factories this item fuels or feeds.
+  const ownFactory = getProcessingStationForPiece(item.id);
+  const fuelledStations = getStationsFuelledBy(item.id);
+  const processedInto = getProcessedInto(item.id);
+  const openFactory = (name: string) => pushSelection({ item: null, station: null, factory: name, vendor: null });
 
   // Filter out "Set" and "Max Quality" from the stat grid — shown elsewhere
   const displayStats = item.stats.filter((s) => s.label !== "Set" && s.label !== "Max Quality");
@@ -2930,6 +2940,164 @@ function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void })
               );
             })()}
 
+            {/* Factory — this item IS a processing station's build piece */}
+            {ownFactory && (
+              <div className="glass rounded-xl p-5 border border-zinc-800/50">
+                <h2 className="text-sm font-semibold text-zinc-200 mb-3 flex items-center gap-2">
+                  <Factory className="w-4 h-4 text-orange-400" />
+                  Factory
+                  <button
+                    onClick={() => openFactory(ownFactory.name)}
+                    className="text-[10px] text-zinc-500 font-normal ml-auto hover:text-brand-400 transition-colors"
+                  >
+                    Open factory view
+                  </button>
+                </h2>
+                {ownFactory.fuels && ownFactory.fuels.length > 0 && (
+                  <div className="flex items-center gap-2 flex-wrap px-3 pb-2 mb-2 border-b border-zinc-800/30">
+                    <span className="text-[10px] text-zinc-500 uppercase tracking-wider">Fuel:</span>
+                    {ownFactory.fuels.map((f, i) => (
+                      <div key={f.id} className="flex items-center">
+                        {i > 0 && <span className="text-[10px] text-zinc-600 mr-2">or</span>}
+                        <button onClick={() => handleNavigate(f.id)} className="flex items-center gap-1.5">
+                          <div className="w-5 h-5 shrink-0 flex items-center justify-center">
+                            <ItemIcon id={f.id} size={20} />
+                          </div>
+                          <span className="text-xs text-brand-400 hover:underline">{f.name}</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {ownFactory.conversions.length > 0 && (
+                  <>
+                    <p className="text-[10px] text-zinc-500 uppercase tracking-wider px-3 mb-1">
+                      {ownFactory.conversions.every((c) => c.inputId === c.outputId) ? "Accepts" : "Makes"} ({ownFactory.conversions.length})
+                    </p>
+                    <div className="space-y-0.5 max-h-96 overflow-y-auto">
+                      {ownFactory.conversions.map((c) => (
+                        <div key={`${c.inputId}-${c.outputId}`} className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-zinc-800/40 transition-colors">
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => handleNavigate(c.inputId)}
+                            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && handleNavigate(c.inputId)}
+                            className="flex items-center gap-1.5 flex-1 min-w-0 cursor-pointer"
+                          >
+                            <div className="w-5 h-5 shrink-0 flex items-center justify-center">
+                              <ItemIcon id={c.inputId} size={20} />
+                            </div>
+                            <span className="text-xs text-brand-400 hover:underline truncate">{c.inputName}</span>
+                            {(c.inputAmount ?? 1) > 1 && <span className="text-[10px] text-zinc-500 font-mono">x{c.inputAmount}</span>}
+                          </div>
+                          {c.inputId !== c.outputId && (
+                            <>
+                              <ArrowRight className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
+                              <div
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => handleNavigate(c.outputId)}
+                                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && handleNavigate(c.outputId)}
+                                className="flex items-center gap-1.5 flex-1 min-w-0 cursor-pointer"
+                              >
+                                <div className="w-5 h-5 shrink-0 flex items-center justify-center">
+                                  <ItemIcon id={c.outputId} size={20} />
+                                </div>
+                                <span className="text-xs text-brand-400 hover:underline truncate">{c.outputName}</span>
+                                {(c.outputAmount ?? 1) > 1 && <span className="text-[10px] text-zinc-500 font-mono">x{c.outputAmount}</span>}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Crafted Here — this item IS a crafting station's build piece */}
+            {ownStation && ownStationItemCount > 0 && (
+              <div className="glass rounded-xl p-5 border border-zinc-800/50">
+                <h2 className="text-sm font-semibold text-zinc-200 mb-3">Crafted Here</h2>
+                <button
+                  onClick={() => navigateToStation(ownStation)}
+                  className="flex items-center gap-3 w-full hover:bg-zinc-800/30 rounded-lg p-1 -m-1 transition-colors text-left"
+                >
+                  <div className="w-9 h-9 rounded-lg bg-amber-500/10 flex items-center justify-center overflow-hidden">
+                    <StationIcon station={ownStation} size={32} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-brand-400 hover:underline">{ownStationItemCount} items at the {ownStation}</p>
+                    <p className="text-[10px] text-zinc-500">Open the station view</p>
+                  </div>
+                </button>
+              </div>
+            )}
+
+            {/* Fuel For — this item is burnt by a factory */}
+            {fuelledStations.length > 0 && (
+              <div className="glass rounded-xl p-5 border border-zinc-800/50">
+                <h2 className="text-sm font-semibold text-zinc-200 mb-3 flex items-center gap-2">
+                  <Factory className="w-4 h-4 text-orange-400" />
+                  Fuel For
+                </h2>
+                <div className="space-y-1">
+                  {fuelledStations.map((ps) => (
+                    <button
+                      key={ps.name}
+                      onClick={() => openFactory(ps.name)}
+                      className="flex items-center gap-3 w-full px-3 py-2 rounded-lg hover:bg-zinc-800/50 transition-colors text-left"
+                    >
+                      <div className="w-8 h-8 rounded bg-orange-500/10 flex items-center justify-center shrink-0 overflow-hidden">
+                        <img src={`/icons/${ps.prefab}.png`} alt="" className="w-7 h-7 object-contain" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <span className="text-sm text-brand-400 hover:underline font-medium">{ps.name}</span>
+                        <span className="text-[10px] text-zinc-500 block">{ps.biome}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Processed Into — this item goes INTO a factory */}
+            {processedInto.length > 0 && (
+              <div className="glass rounded-xl p-5 border border-zinc-800/50">
+                <h2 className="text-sm font-semibold text-zinc-200 mb-3 flex items-center gap-2">
+                  <Factory className="w-4 h-4 text-orange-400" />
+                  Processed Into
+                </h2>
+                <div className="space-y-1">
+                  {processedInto.map(({ station: ps, conversion: c }) => (
+                    <div key={`${ps.name}-${c.outputId}`} className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-zinc-800/40 transition-colors">
+                      <button onClick={() => openFactory(ps.name)} className="flex items-center gap-1.5 shrink-0">
+                        <div className="w-5 h-5 shrink-0 flex items-center justify-center overflow-hidden">
+                          <img src={`/icons/${ps.prefab}.png`} alt="" className="w-5 h-5 object-contain" />
+                        </div>
+                        <span className="text-xs text-brand-400 hover:underline">{ps.name}</span>
+                        {(c.inputAmount ?? 1) > 1 && <span className="text-[10px] text-zinc-500 font-mono">x{c.inputAmount}</span>}
+                      </button>
+                      <ArrowRight className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleNavigate(c.outputId)}
+                        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && handleNavigate(c.outputId)}
+                        className="flex items-center gap-1.5 flex-1 min-w-0 cursor-pointer"
+                      >
+                        <div className="w-5 h-5 shrink-0 flex items-center justify-center">
+                          <ItemIcon id={c.outputId} size={20} />
+                        </div>
+                        <span className="text-xs text-brand-400 hover:underline truncate">{c.outputName}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Recipe */}
             {item.recipe.length > 0 && (
               <div className="glass rounded-xl p-5 border border-zinc-800/50">
@@ -2987,7 +3155,7 @@ function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void })
                         <span className="text-xs font-semibold text-zinc-300">Level {uc.level}</span>
                         {uc.stationLevel > 0 && (
                           <span className="text-[10px] text-zinc-600">
-                            {item.station} Lv {uc.stationLevel}
+                            {item.upgradeStation || item.station} Lv {uc.stationLevel}
                           </span>
                         )}
                       </div>

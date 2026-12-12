@@ -564,6 +564,29 @@ export function getProcessingStationForOutput(outputId: string): { station: Proc
   return null;
 }
 
+/** The processing station whose build piece this is (Smelter piece → Smelter). */
+export function getProcessingStationForPiece(pieceId: string): ProcessingStation | null {
+  for (const ps of Object.values(PROCESSING_STATIONS)) if (ps.prefab === pieceId) return ps;
+  return null;
+}
+
+/** Stations that burn this item as fuel (Coal → Smelter + Blast Furnace, Liquid Frost → Frost Foundry). */
+export function getStationsFuelledBy(itemId: string): ProcessingStation[] {
+  return Object.values(PROCESSING_STATIONS).filter((ps) => ps.fuels?.some((f) => f.id === itemId));
+}
+
+/** Every station conversion that takes this item IN (Copper Ore → Smelter → Copper,
+ *  Cast: Nord Sword → Frost Foundry → Nord Sword). Ammo stations (input = output) excluded. */
+export function getProcessedInto(itemId: string): { station: ProcessingStation; conversion: ProcessingConversion }[] {
+  const out: { station: ProcessingStation; conversion: ProcessingConversion }[] = [];
+  for (const ps of Object.values(PROCESSING_STATIONS)) {
+    for (const c of ps.conversions) {
+      if (c.inputId === itemId && c.outputId !== itemId) out.push({ station: ps, conversion: c });
+    }
+  }
+  return out;
+}
+
 /** Get all output item IDs for a processing station */
 export function getProcessingStationOutputIds(stationName: string): Set<string> {
   const ps = PROCESSING_STATIONS[stationName];
@@ -816,7 +839,9 @@ export function getStationMaterials(stationNames: string[], mode: "craft" | "bui
   const expanded = expandStationSupersets(stationNames);
   const totals = new Map<string, CartMaterial>();
   for (const name of expanded) {
-    for (const item of VALHEIM_ITEMS.filter((i) => i.station === name)) {
+    // Upgrade-only gear (Nord weapons: cast at the Frost Foundry, upgraded at
+    // the Black Forge) has an empty recipe, so only its upgrades land here.
+    for (const item of VALHEIM_ITEMS.filter((i) => i.station === name || i.upgradeStation === name)) {
       // Split: "craft" = non-BuildPiece items, "build" = BuildPiece items.
       // Siege engines (Catapult, Battering Ram) and Vehicles (Cart, boats) are
       // BuildPiece by game model but are crafted assemblies, not construction —
@@ -1588,19 +1613,38 @@ export interface CartMaterial {
   amount: number;
 }
 
+/** What one level-1 copy costs for the cart: the recipe, or for upgrade-only
+ *  gear (no base craft: a Nord Sword is cast at the Frost Foundry) the Cast's
+ *  own recipe. null = gathered/bought as itself. */
+function cartBaseCost(item: ValheimItem): { id: string; name: string; amount: number }[] | null {
+  if (item.recipe.length > 0) return item.recipe;
+  if (!item.upgradeStation || !item.producedBy) return null;
+  const out: { id: string; name: string; amount: number }[] = [];
+  for (const inp of item.producedBy.inputs) {
+    const cast = getItemById(inp.id);
+    if (cast && cast.recipe.length > 0) {
+      for (const r of cast.recipe) out.push({ id: r.id, name: r.name, amount: r.amount * inp.amount });
+    } else {
+      out.push(inp);
+    }
+  }
+  return out;
+}
+
 export function getCartMaterials(cartItems: CartEntry[]): CartMaterial[] {
   const totals = new Map<string, CartMaterial>();
   for (const entry of cartItems) {
     const item = VALHEIM_ITEMS.find((i) => i.id === entry.id);
     if (!item) continue;
-    if (item.recipe.length === 0) {
+    const base = cartBaseCost(item);
+    if (!base) {
       // Non-craftable item — gathered/dropped/bought as itself.
       const prev = totals.get(item.id);
       totals.set(item.id, { id: item.id, name: item.name, amount: (prev?.amount || 0) + 1 });
       continue;
     }
     // Add base recipe
-    for (const ing of item.recipe) {
+    for (const ing of base) {
       const prev = totals.get(ing.id);
       totals.set(ing.id, { id: ing.id, name: ing.name, amount: (prev?.amount || 0) + ing.amount });
     }
