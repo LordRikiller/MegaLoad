@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, Skull, X } from "lucide-react";
 import type { StatBlock } from "../../lib/tauri-api";
 import {
   achievementIcon, achievementRequirements, evaluateAchievements,
@@ -25,7 +25,12 @@ function Chip({ r }: { r: Requirement }) {
       {r.icon ? (
         <img src={r.icon} alt="" loading="lazy" className="w-7 h-7 object-contain flex-none" style={r.met ? undefined : { filter: "grayscale(1)", opacity: 0.45 }}
           onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }} />
-      ) : <span className="w-7 h-7 flex-none" />}
+      ) : (
+        // Creatures with no trophy in the game (Aspects, calves, Bats...) get a neutral glyph, not a gap.
+        <span className="w-7 h-7 flex-none flex items-center justify-center">
+          {r.key.startsWith("$") && !r.key.startsWith("$item_") && !r.key.startsWith("$piece_build") ? <Skull className={cn("w-4 h-4", r.met ? "text-zinc-300" : "text-zinc-600")} /> : null}
+        </span>
+      )}
       <span className={cn("text-xs truncate", r.met ? "text-zinc-100" : "text-zinc-400")}>{r.name}</span>
       <span className="ml-auto flex-none text-[11px]">
         {r.met ? <Check className="w-3.5 h-3.5 text-green-400" aria-label="done" />
