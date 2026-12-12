@@ -296,6 +296,7 @@ export function Dashboard() {
                 skinColor={character.skin_color}
                 hairColor={character.hair_color}
                 name={character.name}
+                equipment={character.inventory.filter((i) => i.equipped).map((i) => i.name)}
                 compact
               />
             </div>

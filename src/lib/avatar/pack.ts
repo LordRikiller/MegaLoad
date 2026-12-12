@@ -9,12 +9,35 @@
  */
 import { Matrix4, Vector3 } from "three";
 
+export interface AvatarMeshGroup {
+  start: number;
+  count: number;
+  material: "skin" | "hair" | "armor";
+  /** armour groups: their own texture (WebP), alpha cutout and _Color tint */
+  texture?: string;
+  cutout?: boolean;
+  color?: [number, number, number];
+}
+
 export interface AvatarMeshInfo {
   file: string;
   vertices: number;
   indices: number;
-  groups: { start: number; count: number; material: "skin" | "hair" }[];
-  texture: { skin?: string; overlay?: string; hair?: string | null };
+  groups: AvatarMeshGroup[];
+  /** body: skin + default chest / legs layers; hair: hair */
+  texture: { skin?: string; chest?: string; legs?: string; hair?: string | null };
+}
+
+/** An equippable item's visuals (VisEquipment: attach_skin / attach_<Joint> / helmet attach). */
+export interface AvatarArmor {
+  slot: "helmet" | "chest" | "legs" | "shoulder" | "utility";
+  meshes: string[];
+  /** m_armorMaterial layers painted onto the body in place of the default chest / legs layer */
+  chestTex?: string;
+  legsTex?: string;
+  /** HelmetHairType: 0 keep, 1 hide, 2..5 swap to the style's own variant for that type (or hide) */
+  hideHair?: number;
+  hideBeard?: number;
 }
 
 export interface AvatarManifest {
@@ -23,6 +46,16 @@ export interface AvatarManifest {
   rest: number[][]; // row-major 4x4 per bone
   pose: Record<string, { axis: [number, number, number]; deg: number }>;
   meshes: Record<string, AvatarMeshInfo>;
+  armor: Record<string, AvatarArmor>;
+  /** style -> { HelmetHairType: replacement style } */
+  hairSettings: Record<string, Record<string, string>>;
+}
+
+/** VisEquipment.GetHairItem: what hair / beard shows under a helmet's HelmetHairType. */
+export function styleUnderHelmet(man: AvatarManifest, style: string, type: number | undefined): string {
+  if (!style || !type) return style;
+  if (type === 1) return "";
+  return man.hairSettings?.[style]?.[String(type)] ?? "";
 }
 
 export interface PosedMesh {

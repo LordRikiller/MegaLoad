@@ -254,3 +254,63 @@ export function cheatState(c: CharacterData): { clean: boolean; cheatedItems: nu
 }
 
 export const TOTAL_TROPHY_COUNT = VALHEIM_ITEMS.filter((i) => i.subcategory === "Trophy").length;
+
+// ── achievement checklists ─────────────────────────────────────────────
+
+/** Readable names for the stats achievements check one-by-one (1.0 PlayerStatType). */
+const STAT_LABELS: Record<number, string> = {
+  ...Object.fromEntries(DEATH_CAUSES),
+  0: "Deaths", 138: "Explore far north", 139: "Explore far south", 140: "Explore far east", 141: "Explore far west",
+  142: "Far north, no map", 143: "Far south, no map", 144: "Far east, no map", 145: "Far west, no map",
+  171: "Misc pieces", 172: "Crafting stations", 173: "Building pieces", 174: "Floors", 175: "Walls", 176: "Roofs",
+  177: "Architecture", 178: "Furniture", 179: "Lighting", 180: "Decor", 181: "Storage", 182: "Transport", 183: "Food pieces",
+  184: "Mead pieces", 185: "Feast pieces", 186: "Defences", 187: "Stacks", 188: "Stairs", 189: "Doors", 190: "Seasonal",
+  193: "Fir", 194: "Oak", 195: "Pine", 196: "Ashlands tree", 197: "Yggdrasil shoot", 198: "Swamp tree", 199: "Beech",
+  200: "Birch", 201: "Snowy fir", 202: "Snowy pine",
+};
+
+export interface Requirement {
+  key: string;
+  name: string;
+  icon?: string;
+  itemId?: string;
+  have: number;
+  need: number;
+  met: boolean;
+}
+
+/** Every trigger of an achievement as a checklist entry (what's done, what's missing). */
+export function achievementRequirements(
+  d: AchievementDef, b: StatBlock, enemies: Record<string, EnemyInfo>, progress: Map<string, AchievementProgress>,
+): Requirement[] {
+  const out: Requirement[] = [];
+  for (const [i, need] of d.stats) {
+    const have = stat(b, i);
+    out.push({ key: `s${i}`, name: STAT_LABELS[i] ?? `Stat ${i}`, have, need, met: have >= need });
+  }
+  for (const [tok, need, mod] of d.enemies) {
+    if ((mod ?? 0) !== 0) continue;
+    const e = enemies[tok];
+    const have = b.kills[tok] ?? 0;
+    out.push({ key: tok, name: e?.name ?? tok.replace(/^\$enemy_/, ""), icon: e?.trophy ? icon(e.trophy) : undefined, itemId: e?.trophy ?? undefined, have, need, met: have >= need });
+  }
+  const dict = (list: [string, number][], src: Record<string, number>) => {
+    for (const [tok, need] of list) {
+      const it = tokenItem(tok);
+      const have = src[tok] ?? 0;
+      out.push({ key: tok, name: it?.name ?? enemies[tok]?.name ?? tok.replace(/^\$[a-z]+_/, ""), icon: it ? icon(it.id) : undefined, itemId: it?.id, have, need, met: have >= need });
+    }
+  };
+  dict(d.crafts, b.item_crafts);
+  dict(d.pickups, b.item_pickups);
+  dict(d.foods, b.foods_eaten);
+  dict(d.pickables, b.pickables);
+  dict(d.pieces, b.pieces_placed);
+  dict(d.worlds, b.known_worlds);
+  for (const id of d.others) {
+    const p = id ? progress.get(id) : undefined;
+    if (!p) continue;
+    out.push({ key: `a${id}`, name: p.def.name, icon: achievementIcon(p.def, p.earned), have: p.earned ? 1 : 0, need: 1, met: p.earned });
+  }
+  return out;
+}

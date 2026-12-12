@@ -1,11 +1,11 @@
 {
-  "version": "1.29.0",
-  "notes": "Player Data rebuilt. Your character is now drawn from Valheim's own body, hair and beard models in your real skin and hair colours (drag to turn them). MegaQoL / MiniQoL equipment-panel saves show the panel exactly as in game with the bag kept separate. Top cards use your save: tombstone, your most-killed creature's trophy, the latest Forsaken you've beaten, the weapon in hand, your rarest trophy, the stone portal. New Saga tab (distance, most slain, feats, gathering, building) and all 53 Valheim achievements with progress from your character file, switchable between Lifetime / Normal / Hard / Hardcore stats.",
-  "pub_date": "2026-12-12T04:53:58.000Z",
+  "version": "1.29.1",
+  "notes": "Player Data: your character now wears their equipped gear, drawn from the game's own armour models - helmets, chest, legs, capes and belts, with helmets hiding or swapping hair and beards exactly as in game (Gear / Appearance toggle on the portrait). Achievements with a checklist (The Trophy Collector, The Hunter, every boss set, all foods, all pieces...) now open on click to show what's done and what's still missing.",
+  "pub_date": "2026-12-12T05:54:10.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOU1LY29RdVpmSkhGWldwVEV6Y29DSUtlVGRWV2cyNlBOOTFXQ2JrcW05d01OSkNZcUVrS09BWXhYK3MySzdZMmhzVU1NVXZrWUJWNlR2OEx6eUNkWUFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDUxMjIxCWZpbGU6TWVnYUxvYWRfMS4yOS4wX3g2NC1zZXR1cC5uc2lzLnppcApwVHpRT01QdmJVMzdMem5FdVR4ejlsN0hZbUVzK1NaZXd4b3N6SDZMTVlJWHZpOFlSZlJFdzBCZFZQT2MrSHFYYlB4V0lRTWhrL2NkaUtyMnBDTVRBUT09Cg==",
-      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.29.0/MegaLoad_1.29.0_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUszKzBjSkVQcmxNbVdsSkxvd2tSRUE0VktiTURBOUZBYUV3bVVqNEVhRFBhOVdheWdVeTQzd0Z0bTVVekVGeHpZU016UkZFenNxUEJtNkxmOTVHN3dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDU0ODM1CWZpbGU6TWVnYUxvYWRfMS4yOS4xX3g2NC1zZXR1cC5uc2lzLnppcAo3cU5UcFNwNldIL0YwaGI1YmJoR0NVelE1MkQyaUNSRmJ0RjdDY1krQldKSHd0cU1ocG9wUHR6NU5WeGZpdHJmajYwcVhsYmp3N2liWW1XY0xqT2RCdz09Cg==",
+      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.29.1/MegaLoad_1.29.1_x64-setup.nsis.zip"
     }
   }
 }

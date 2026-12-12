@@ -13,6 +13,7 @@ export function CharacterPortrait({
   skinColor,
   hairColor,
   name,
+  equipment,
   compact = false,
 }: {
   model: number;
@@ -21,6 +22,8 @@ export function CharacterPortrait({
   skinColor: [number, number, number];
   hairColor: [number, number, number];
   name: string;
+  /** Equipped prefab names: drawn wearing them when given. */
+  equipment?: string[];
   /** If true, use a smaller ring + no labels under it (for dashboard side column). */
   compact?: boolean;
 }) {
@@ -33,7 +36,7 @@ export function CharacterPortrait({
   const ring = (
     <div className={`relative ${sizeClass} rounded-full overflow-hidden ring-2 ring-brand-500/50 shadow-lg shadow-brand-500/20`}
       style={{ background: "radial-gradient(circle at 50% 35%, #2a3550, #0a0f1a 80%)" }}>
-      <PlayerAvatar model={model} hair={hair} beard={beard} skinColor={skinColor} hairColor={hairColor} framing="bust"
+      <PlayerAvatar model={model} hair={hair} beard={beard} skinColor={skinColor} hairColor={hairColor} framing="bust" equipment={equipment}
         className="absolute inset-0" label={`${name}'s portrait`} />
     </div>
   );

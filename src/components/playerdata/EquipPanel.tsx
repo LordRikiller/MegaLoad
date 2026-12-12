@@ -80,6 +80,11 @@ function centre(def: SlotDef, n: number): [number, number] {
   }
 }
 
+/** Prefabs the character is wearing (the avatar picks out the armour it can draw). */
+export function wornItems(c: CharacterData): string[] {
+  return c.inventory.filter((i) => i.equipped && i.name).map((i) => i.name);
+}
+
 const TOOL_IDS: Record<string, (id: string) => boolean> = {
   Hammer: (id) => id === "Hammer", Cultivator: (id) => id === "Cultivator", Hoe: (id) => id === "Hoe", Feaster: (id) => id === "Feaster",
   Scythe: (id) => id === "Scythe", Knife: (id) => id === "KnifeButcher", Hook: (id) => id === "GrapplingHook",
@@ -178,7 +183,8 @@ export function EquipPanel({ character, s = 48, onItemClick }: { character: Char
         <PlayerAvatar
           model={character.model} hair={character.hair} beard={character.beard}
           skinColor={character.skin_color} hairColor={character.hair_color}
-          framing="full" className="w-full h-full" label={`${character.name}, drawn from the game's own body, hair and beard meshes`}
+          framing="full" className="w-full h-full" equipment={wornItems(character)}
+          label={`${character.name} in their equipped gear, drawn from the game's own models`}
         />
       </div>
 

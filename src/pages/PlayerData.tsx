@@ -36,7 +36,7 @@ import {
 } from "../lib/tauri-api";
 import { useSyncStore } from "../stores/syncStore";
 import { PlayerAvatar } from "../components/PlayerAvatar";
-import { EquipPanel, usesEquipPanel } from "../components/playerdata/EquipPanel";
+import { EquipPanel, usesEquipPanel, wornItems } from "../components/playerdata/EquipPanel";
 import { GameBag } from "../components/playerdata/GameBag";
 import { KpiCards } from "../components/playerdata/KpiCards";
 import { SagaTab } from "../components/playerdata/SagaTab";
@@ -146,6 +146,7 @@ export function PlayerData() {
   const [tab, setTab] = useState<Tab>("saga");
   const [blockId, setBlockId] = useState(0);
   const [showAchievements, setShowAchievements] = useState(false);
+  const [showGear, setShowGear] = useState(true);
   const [knowledgeTab, setKnowledgeTab] = useState<"discovered" | "undiscovered" | "all">("discovered");
   const [knowledgeSearch, setKnowledgeSearch] = useState("");
   const [knowledgeFilter, setKnowledgeFilter] = useState<string>("all");
@@ -410,12 +411,22 @@ export function PlayerData() {
             {/* ── RIGHT: hero + tabs ───────────────────────── */}
             <div className="flex-1 min-w-[420px] flex flex-col">
               <section className="rounded-2xl border border-zinc-700/60 overflow-hidden flex flex-wrap" style={{ background: "linear-gradient(180deg, rgba(30,39,64,.55), rgba(19,26,44,.6))" }}>
-                <PlayerAvatar
-                  model={character.model} hair={character.hair} beard={character.beard}
-                  skinColor={character.skin_color} hairColor={character.hair_color}
-                  framing="bust" className="w-60 h-60 flex-none"
-                  label={`${character.name}'s face, drawn from the game's own body, hair and beard meshes`}
-                />
+                <div className="relative w-60 h-60 flex-none">
+                  <PlayerAvatar
+                    model={character.model} hair={character.hair} beard={character.beard}
+                    skinColor={character.skin_color} hairColor={character.hair_color}
+                    framing="bust" className="w-60 h-60" equipment={showGear ? wornItems(character) : []}
+                    label={`${character.name}, drawn from the game's own models`}
+                  />
+                  <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-0.5 bg-zinc-950/70 backdrop-blur rounded-lg p-0.5">
+                    {([[true, "Gear"], [false, "Appearance"]] as const).map(([v, label]) => (
+                      <button key={label} type="button" onClick={() => setShowGear(v)} aria-pressed={showGear === v}
+                        className={cn("px-2.5 py-1 rounded-md text-[11px] font-semibold", showGear === v ? "bg-zinc-800 text-brand-300" : "text-zinc-400 hover:text-zinc-200")}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex-1 min-w-[220px] p-[18px] flex flex-col gap-2.5">
                   <div className="font-norse font-bold text-[40px] leading-none text-zinc-50">{character.name}</div>
                   <div className="text-xs text-zinc-300">
@@ -461,7 +472,7 @@ export function PlayerData() {
               </nav>
 
               {tab === "saga" && <SagaTab block={block} blockLabel={blockLabel} defs={defs} enemies={enemies} onItemClick={goToItem} />}
-              {tab === "achievements" && <AchievementsTab defs={defs} block={block} onOpenAll={() => setShowAchievements(true)} />}
+              {tab === "achievements" && <AchievementsTab defs={defs} block={block} enemies={enemies} onOpenAll={() => setShowAchievements(true)} />}
               {tab === "skills" && (
                 <section className="glass rounded-xl p-4">
                   <div className="grid grid-cols-2 gap-x-6 gap-y-2">
@@ -551,7 +562,7 @@ export function PlayerData() {
           </div>
 
           {showAchievements && (
-            <AchievementsModal name={character.name} defs={defs} block={block} blockLabel={blockLabel} onClose={() => setShowAchievements(false)} />
+            <AchievementsModal name={character.name} defs={defs} block={block} blockLabel={blockLabel} enemies={enemies} onClose={() => setShowAchievements(false)} />
           )}
         </>
       )}
