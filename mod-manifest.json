@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-12T00:50:35Z",
+  "updated_at": "2026-12-12T00:50:50Z",
   "mods": [
     {
       "name": "MegaHoe",
@@ -52,8 +52,8 @@
     },
     {
       "name": "MegaFarming",
-      "version": "1.9.186",
-      "download_url": "https://github.com/LordRikiller/MegaFarming/releases/download/v1.9.186/MegaFarming.dll",
+      "version": "1.10.0",
+      "download_url": "https://github.com/LordRikiller/MegaFarming/releases/download/v1.10.0/MegaFarming.dll",
       "dll_name": "MegaFarming.dll",
       "plugin_folder": "MegaFarming",
       "description": "Mass farming — hold-key mass harvest pickables/beehives, grid plant any cultivator plant (plants need just one build-grid cell of room to grow - 0.25m for crops, 0.5m for trees, straight off MegaBuilder's 0.25/0.5/1/2/4m ladder - so anything you plant on the grid actually grows instead of sitting on 'lacking space', per-cell cultivated-ground check), plant anywhere (any biome), plus custom plantables (raspberry, blueberry, cloudberry and lingonberry bushes, mushrooms, thistle, fiddleheads, royal jelly) added to the Cultivator. Middle-click a crop while holding the Cultivator to remove it, growth + respawn timer hover (saplings AND picked berry bushes / mushrooms etc.), stump markers on picked renewables. 1.10.0: the Farm Hand (added in 1.9.0) has moved to MegaMates. Install MegaMates 1.1.0 or later to keep your farm hands: the cots, hands, outfits, pouches and your settings carry over as they are, and they still plant on this mod's grid and follow Plant Anywhere. Also: seed crops no longer land on a double-size grid when nothing pins it, and plantable saplings now load on a second world in the same session."
