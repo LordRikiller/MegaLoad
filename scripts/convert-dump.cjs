@@ -916,6 +916,7 @@ const RAW_MATERIAL_BIOME = {
   "Kale": "Deep North",
   "Poteitr": "Deep North",
   "Oat": "Deep North",
+  "Lingonberry": "Deep North",          // LingonberryBush is only in the Deep North's vegetation list
   "GlowWorm": "Deep North",             // Luminous Larva
   "KaleSeeds": "Deep North",
   "OatSeeds": "Deep North",
@@ -1449,6 +1450,9 @@ const WORLD_DROPS = {
   ],
   "TurnipSeeds": [
     {source: "Ground Spawn", biome: "Swamp", type: "Pickup"},
+  ],
+  "Lingonberry": [
+    {source: "Lingonberry Bush", biome: "Deep North", type: "Pickup"},
   ],
   "Vineberry": [
     {source: "Ground Spawn", biome: "Ashlands", type: "Pickup"},
@@ -2782,6 +2786,8 @@ function guessCreatureBiome(prefab) {
   // TrollFrost (Gammeltroll), Skeleton_DeepNorth and the Mórkhalla Pulps are all
   // DeepNorth-faction, but "greydwarf"/"goblin"/"troll"/"blob" filed them lower down.
   if (CREATURE_FACTION[prefab] === "DeepNorth") return "Deep North";
+  // GoblinDeepNorth keeps the Plains faction but only spawns in Mórkhalla.
+  if (/deepnorth$/i.test(prefab)) return "Deep North";
 
   const p = prefab.toLowerCase();
   // Biome-suffixed variants (Skeleton_Meadows, Skeleton_Swamps_noarcher, Bat_Swamp).
