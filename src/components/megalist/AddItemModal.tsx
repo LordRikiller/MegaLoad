@@ -27,6 +27,7 @@ export function AddItemModal({ open, onClose, listId, alreadyInList }: Props) {
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     const out = VALHEIM_ITEMS.filter((item) => {
+      if (item.devOnly) return false;
       if (typeFilter !== "All" && item.type !== typeFilter) return false;
       if (!q) return true;
       return item.name.toLowerCase().includes(q) || item.id.toLowerCase().includes(q);

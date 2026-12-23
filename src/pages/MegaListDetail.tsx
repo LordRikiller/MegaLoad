@@ -18,6 +18,7 @@ import { getItemById, useValheimDataStore } from "../stores/valheimDataStore";
 import { ItemIcon } from "../components/ui/ItemIcon";
 import { copyText } from "../lib/clipboard";
 import { formatForValheimSign } from "../lib/valheimSign";
+import { CartQuickAdd } from "../components/cart/CartControls";
 import { AddItemModal } from "../components/megalist/AddItemModal";
 import { DeleteListConfirm } from "../components/megalist/DeleteListConfirm";
 import { BIOME_COLORS, BIOME_BG_COLORS } from "./ValheimData";
@@ -364,7 +365,7 @@ export function MegaListDetail() {
                     )}
                   </button>
                   <div
-                    className="w-[400px] shrink-0 flex flex-nowrap gap-1 overflow-hidden justify-end"
+                    className="w-[350px] shrink-0 flex flex-nowrap gap-1 overflow-hidden justify-end"
                     title={r.item?.biomes.join(", ")}
                   >
                     {r.item?.biomes.map((b) => (
@@ -372,6 +373,9 @@ export function MegaListDetail() {
                         <BiomeChip biome={b} />
                       </div>
                     ))}
+                  </div>
+                  <div className="w-[132px] shrink-0 flex justify-end">
+                    {r.item && <CartQuickAdd item={r.item} />}
                   </div>
                   <button
                     onClick={() => copyText(formatForValheimSign(name))}

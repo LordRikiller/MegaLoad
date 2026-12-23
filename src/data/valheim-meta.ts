@@ -5,7 +5,7 @@ import type { ValheimMeta } from "./valheimMeta";
 
 export const BUNDLED_VALHEIM_META: ValheimMeta = {
   "schema": 1,
-  "generated": "2026-12-12T00:42:41.618Z",
+  "generated": "2026-12-23T00:05:01.931Z",
   "facets": [
     {
       "id": "itemClass",

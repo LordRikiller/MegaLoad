@@ -694,7 +694,7 @@ export const FACTION_LIST: string[] = (() => {
 
 // ── Pre-computed totals (for Dashboard / PlayerData "out of" stats) ──
 /** All obtainable trophies in the game database. */
-export const TOTAL_TROPHIES = VALHEIM_ITEMS.filter((i) => i.subcategory === "Trophy").length;
+export const TOTAL_TROPHIES = VALHEIM_ITEMS.filter((i) => !i.devOnly && i.subcategory === "Trophy").length;
 /**
  * Every recipe a character can know, as localisation tokens.
  *
@@ -704,7 +704,7 @@ export const TOTAL_TROPHIES = VALHEIM_ITEMS.filter((i) => i.subcategory === "Tro
  * and compared a token count against a row count, which is two different units.
  */
 export const RECIPE_TOKENS = new Set(
-  VALHEIM_ITEMS.filter((i) => i.recipe && i.recipe.length > 0 && i.token).map((i) => i.token),
+  VALHEIM_ITEMS.filter((i) => !i.devOnly && i.recipe && i.recipe.length > 0 && i.token).map((i) => i.token),
 );
 /** All craftable things a character can learn. */
 export const TOTAL_RECIPES = RECIPE_TOKENS.size;
@@ -723,7 +723,7 @@ export function countKnownRecipes(knownRecipes: string[]): number {
   return knownRecipes.filter((t) => RECIPE_TOKENS.has(t)).length;
 }
 /** Everything the player can realistically "discover" — all items that aren't creatures. */
-export const TOTAL_DISCOVERABLE = VALHEIM_ITEMS.filter((i) => i.type !== "Creature").length;
+export const TOTAL_DISCOVERABLE = VALHEIM_ITEMS.filter((i) => !i.devOnly && i.type !== "Creature").length;
 
 /** Get all item IDs a vendor SELLS (excludes items they buy) */
 export function getVendorItemIds(vendorName: string): Set<string> {
@@ -746,7 +746,7 @@ function expandStationSupersets(stationNames: string[]): string[] {
 /** Get items for a station detail view */
 export function getStationItems(stationName: string): ValheimItem[] {
   const names = expandStationSupersets([stationName]);
-  return VALHEIM_ITEMS.filter((i) => names.includes(i.station));
+  return VALHEIM_ITEMS.filter((i) => !i.devOnly && names.includes(i.station));
 }
 
 // ── Raw / crafted material rollups ───────────────────────────
@@ -792,7 +792,7 @@ function rolledUp(item: ValheimItem, includeTags: string[]): boolean {
 function addNeed(need: Map<string, CartMaterial>, id: string, name: string, amount: number): void {
   if (!(amount > 0)) return;
   const prev = need.get(id);
-  need.set(id, { id, name: prev?.name || getItemById(id)?.name || name, amount: (prev?.amount || 0) + amount });
+  need.set(id, { ...prev, id, name: prev?.name || getItemById(id)?.name || name, amount: (prev?.amount || 0) + amount });
 }
 
 /** Expand a set of direct needs into raw + crafted totals. Crafted items are
@@ -841,7 +841,7 @@ export function getStationMaterials(stationNames: string[], mode: "craft" | "bui
   for (const name of expanded) {
     // Upgrade-only gear (Nord weapons: cast at the Frost Foundry, upgraded at
     // the Black Forge) has an empty recipe, so only its upgrades land here.
-    for (const item of VALHEIM_ITEMS.filter((i) => i.station === name || i.upgradeStation === name)) {
+    for (const item of VALHEIM_ITEMS.filter((i) => !i.devOnly && (i.station === name || i.upgradeStation === name))) {
       // Split: "craft" = non-BuildPiece items, "build" = BuildPiece items.
       // Siege engines (Catapult, Battering Ram) and Vehicles (Cart, boats) are
       // BuildPiece by game model but are crafted assemblies, not construction —
@@ -1017,6 +1017,10 @@ interface ValheimDataState {
   activeVendors: string[];
   onlyContainers: boolean;
   onlyTameable: boolean;
+  /** Show the entries only a dev command can produce, instead of hiding them. */
+  onlyDevItems: boolean;
+  /** With Creature ticked: list what the matching creatures drop, not the creatures. */
+  creatureDropsMode: boolean;
   activeFacets: Record<string, string[]>; // facet id → selected values (facets come from the live meta)
   activeFactions: string[];
   activeDealsDamage: string[];
@@ -1050,6 +1054,8 @@ interface ValheimDataState {
   toggleOnlyContainers: () => void;
   toggleFacet: (facetId: string, value: string) => void;
   toggleOnlyTameable: () => void;
+  setOnlyDevItems: (v: boolean) => void;
+  setCreatureDropsMode: (v: boolean) => void;
   toggleFaction: (f: string) => void;
   toggleDealsDamage: (d: string) => void;
   toggleWeakTo: (d: string) => void;
@@ -1084,7 +1090,10 @@ interface ValheimDataState {
   // Cart
   cartItems: CartEntry[];
   cartOpen: boolean;
-  addToCart: (id: string, targetLevel: number) => void;
+  /** Adds one craft's worth at level 1 unless told otherwise. */
+  addToCart: (id: string, targetLevel?: number) => void;
+  /** 0 or less removes the entry. */
+  setCartQuantity: (id: string, quantity: number) => void;
   removeFromCart: (id: string) => void;
   updateCartLevel: (id: string, targetLevel: number) => void;
   clearCart: () => void;
@@ -1093,7 +1102,8 @@ interface ValheimDataState {
 
 export interface CartEntry {
   id: string;
-  targetLevel: number;
+  targetLevel: number; // past maxQuality = refined at the Forge of Potential
+  quantity: number;    // items wanted, not crafts (one arrow craft makes 20)
 }
 
 export interface NavSnapshot {
@@ -1139,6 +1149,8 @@ export const useValheimDataStore = create<ValheimDataState>((set, get) => ({
   activeVendors: [],
   onlyContainers: false,
   onlyTameable: false,
+  onlyDevItems: false,
+  creatureDropsMode: false,
   activeFacets: {},
   activeFactions: [],
   activeDealsDamage: [],
@@ -1171,6 +1183,7 @@ export const useValheimDataStore = create<ValheimDataState>((set, get) => ({
   // Set single value (for detail view navigation)
   setActiveType: (t) => set((s) => ({
     activeTypes: t ? [t] : [],
+    creatureDropsMode: false,
     activeSubcategories: [],
     itemMaterialsMode: t && CRAFTABLE_TYPES.includes(t) ? s.itemMaterialsMode : false,
   })),
@@ -1185,6 +1198,7 @@ export const useValheimDataStore = create<ValheimDataState>((set, get) => ({
     const stillCraftable = nextTypes.some((x) => CRAFTABLE_TYPES.includes(x));
     return {
       activeTypes: nextTypes,
+      creatureDropsMode: nextTypes.includes("Creature") && s.creatureDropsMode,
       activeSubcategories: [],
       itemMaterialsMode: stillCraftable ? s.itemMaterialsMode : false,
     };
@@ -1207,6 +1221,8 @@ export const useValheimDataStore = create<ValheimDataState>((set, get) => ({
   })),
   setOnlyTameable: (v) => set({ onlyTameable: v }),
   toggleOnlyTameable: () => set((s) => ({ onlyTameable: !s.onlyTameable })),
+  setOnlyDevItems: (onlyDevItems) => set({ onlyDevItems }),
+  setCreatureDropsMode: (creatureDropsMode) => set({ creatureDropsMode }),
   setOnlyContainers: (v) => set({ onlyContainers: v }),
   toggleOnlyContainers: () => set((s) => ({ onlyContainers: !s.onlyContainers })),
   toggleFacet: (facetId, value) => set((s) => {
@@ -1270,11 +1286,18 @@ export const useValheimDataStore = create<ValheimDataState>((set, get) => ({
       tableSortKey: key,
       tableSortDir: s.tableSortKey === key && s.tableSortDir === "asc" ? "desc" : "asc",
     })),
-  addToCart: (id, targetLevel) =>
+  addToCart: (id, targetLevel = 1) =>
     set((s) => {
-      if (s.cartItems.some((c) => c.id === id)) return s;
-      return { cartItems: [...s.cartItems, { id, targetLevel }] };
+      const item = getItemById(id);
+      if (!item || s.cartItems.some((c) => c.id === id)) return s;
+      return { cartItems: [...s.cartItems, { id, targetLevel, quantity: cartStep(item) }] };
     }),
+  setCartQuantity: (id, quantity) =>
+    set((s) => ({
+      cartItems: quantity > 0
+        ? s.cartItems.map((c) => (c.id === id ? { ...c, quantity } : c))
+        : s.cartItems.filter((c) => c.id !== id),
+    })),
   removeFromCart: (id) =>
     set((s) => ({ cartItems: s.cartItems.filter((c) => c.id !== id) })),
   updateCartLevel: (id, targetLevel) =>
@@ -1327,9 +1350,11 @@ export function getFilteredItems(
   activeDealsDamage: string[] = [],
   activeWeakTo: string[] = [],
   onlyContainers: boolean = false,
-  activeFacets: Record<string, string[]> = {}
+  activeFacets: Record<string, string[]> = {},
+  onlyDevItems: boolean = useValheimDataStore.getState().onlyDevItems
 ): ValheimItem[] {
-  let items = VALHEIM_ITEMS;
+  // Dev-command-only entries never mix with the real ones: hidden, or on their own.
+  let items = VALHEIM_ITEMS.filter((i) => !!i.devOnly === onlyDevItems);
   // Live-meta facets (Class, Used For, Activity...): any selected value within
   // a facet, every facet with a selection.
   for (const f of getValheimMeta().facets) {
@@ -1406,14 +1431,52 @@ export function getFilteredItems(
   return sortItems(items, sortBy);
 }
 
+/** Dev-only entries stay out of cross-links, except on a dev-only entry's own page. */
+function linkable(fromId: string): (i: ValheimItem) => boolean {
+  const fromDev = !!getItemById(fromId)?.devOnly;
+  return (i) => fromDev || !i.devOnly;
+}
+
+/** What the matching creatures drop, with each drop's sources ("Boar 50%").
+ *  Creature filters pick the creatures; facets narrow the drops; the search
+ *  matches either side, so "boar" and "leather" both work. */
+export function getCreatureDrops(
+  query: string,
+  creatures: ValheimItem[],
+  activeFacets: Record<string, string[]>,
+  sortBy: SortOption,
+): { items: ValheimItem[]; sources: Map<string, string[]> } {
+  const facets = getValheimMeta().facets.filter((f) => activeFacets[f.id]?.length);
+  const q = query.trim().toLowerCase();
+  const matches = (i: ValheimItem) => i.name.toLowerCase().includes(q) || i.id.toLowerCase().includes(q);
+  const found = new Map<string, ValheimItem>();
+  const sources = new Map<string, string[]>();
+  for (const creature of creatures) {
+    const creatureMatches = !q || matches(creature);
+    for (const drop of creature.drops) {
+      const item = getItemById(drop.id);
+      // A few "drops" are more creatures (an Oozer splits into Blobs).
+      if (!item || item.type === "Creature" || (item.devOnly && !creature.devOnly)) continue;
+      if (!creatureMatches && !matches(item)) continue;
+      if (!facets.every((f) => facetValuesOf(item, f.field).some((v) => activeFacets[f.id].includes(v)))) continue;
+      found.set(item.id, item);
+      const label = drop.chance < 1 ? `${creature.name} ${+(drop.chance * 100).toFixed(1)}%` : creature.name;
+      const list = sources.get(item.id);
+      if (list) list.push(label);
+      else sources.set(item.id, [label]);
+    }
+  }
+  return { items: sortItems([...found.values()], sortBy), sources };
+}
+
 export function getUsedIn(itemId: string): ValheimItem[] {
-  return VALHEIM_ITEMS.filter((item) =>
+  return VALHEIM_ITEMS.filter(linkable(itemId)).filter((item) =>
     item.recipe?.some((r) => r.id === itemId)
   );
 }
 
 export function getDroppedBy(itemId: string): ValheimItem[] {
-  return VALHEIM_ITEMS.filter((item) =>
+  return VALHEIM_ITEMS.filter(linkable(itemId)).filter((item) =>
     item.drops?.some((d) => d.id === itemId)
   );
 }
@@ -1421,6 +1484,7 @@ export function getDroppedBy(itemId: string): ValheimItem[] {
 // ── Precomputed "dropped by" index for O(1) lookups in table view ──
 const _droppedByIndex = new Map<string, string[]>();
 for (const item of VALHEIM_ITEMS) {
+  if (item.devOnly) continue;
   for (const drop of item.drops || []) {
     const arr = _droppedByIndex.get(drop.id);
     if (arr) arr.push(item.name);
@@ -1458,7 +1522,7 @@ export function getWikiUrl(item: ValheimItem): string {
 
 export function getRelatedItems(item: ValheimItem): ValheimItem[] {
   if (!item.wikiGroup) return [];
-  return VALHEIM_ITEMS.filter(
+  return VALHEIM_ITEMS.filter(linkable(item.id)).filter(
     (i) => i.wikiGroup === item.wikiGroup && i.id !== item.id
   );
 }
@@ -1611,6 +1675,31 @@ export interface CartMaterial {
   id: string;
   name: string;
   amount: number;
+  idol?: boolean; // Forge of Potential Idol: a gamble, and the count assumes every attempt lands
+}
+
+/** Creatures and world objects are looked up, not made or gathered. */
+export function isCartable(item: ValheimItem): boolean {
+  return item.type !== "Creature" && item.type !== "WorldObject";
+}
+
+/** How many one craft makes; the cart counts up in these. */
+export function cartStep(item: ValheimItem): number {
+  return item.recipe.length > 0 ? item.craftAmount || 1 : 1;
+}
+
+/** The game has no level cap at the Forge of Potential; this only bounds the box. */
+const MAX_REFINED_LEVEL = 99;
+
+/** Highest level the cart offers. The Forge only lists items that upgrade at all. */
+export function cartMaxLevel(item: ValheimItem): number {
+  if (item.maxQuality > 1 && item.refinement) return MAX_REFINED_LEVEL;
+  return item.upgradeCosts.length > 0 ? item.maxQuality : 1;
+}
+
+/** Forge of Potential attempts needed to reach `level`, if every one succeeds. */
+export function refineSteps(item: ValheimItem, level: number): number {
+  return item.refinement && item.maxQuality > 1 ? Math.max(0, level - item.maxQuality) : 0;
 }
 
 /** What one level-1 copy costs for the cart: the recipe, or for upgrade-only
@@ -1631,30 +1720,29 @@ function cartBaseCost(item: ValheimItem): { id: string; name: string; amount: nu
   return out;
 }
 
+/** Everything the cart needs, scaled by quantity. Levels up to the station's max
+ *  cost upgrade materials; every level past it costs one Idol per copy. */
 export function getCartMaterials(cartItems: CartEntry[]): CartMaterial[] {
   const totals = new Map<string, CartMaterial>();
-  for (const entry of cartItems) {
-    const item = VALHEIM_ITEMS.find((i) => i.id === entry.id);
+  for (const { id, targetLevel, quantity } of cartItems) {
+    const item = getItemById(id);
     if (!item) continue;
     const base = cartBaseCost(item);
     if (!base) {
       // Non-craftable item — gathered/dropped/bought as itself.
-      const prev = totals.get(item.id);
-      totals.set(item.id, { id: item.id, name: item.name, amount: (prev?.amount || 0) + 1 });
-      continue;
+      addNeed(totals, item.id, item.name, quantity);
+    } else {
+      const crafts = Math.ceil(quantity / cartStep(item));
+      for (const ing of base) addNeed(totals, ing.id, ing.name, ing.amount * crafts);
     }
-    // Add base recipe
-    for (const ing of base) {
-      const prev = totals.get(ing.id);
-      totals.set(ing.id, { id: ing.id, name: ing.name, amount: (prev?.amount || 0) + ing.amount });
-    }
-    // Add upgrades up to targetLevel
     for (const uc of item.upgradeCosts) {
-      if (uc.level > entry.targetLevel) break;
-      for (const r of uc.resources) {
-        const prev = totals.get(r.id);
-        totals.set(r.id, { id: r.id, name: r.name, amount: (prev?.amount || 0) + r.amount });
-      }
+      if (uc.level > targetLevel) break;
+      for (const r of uc.resources) addNeed(totals, r.id, r.name, r.amount * quantity);
+    }
+    const idols = refineSteps(item, targetLevel) * quantity;
+    if (idols > 0 && item.refinement) {
+      addNeed(totals, item.refinement.id, item.refinement.name, idols);
+      totals.get(item.refinement.id)!.idol = true;
     }
   }
   return [...totals.values()].sort((a, b) => a.name.localeCompare(b.name));

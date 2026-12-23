@@ -3,9 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ShoppingCart,
   ChevronLeft,
-  Minus,
-  Plus,
-  X,
+  AlertTriangle,
   Trash2,
   Copy,
   ListChecks,
@@ -15,11 +13,13 @@ import {
   useValheimDataStore,
   getItemById,
   getCartMaterials,
+  refineSteps,
   BIOME_ORDER,
 } from "../stores/valheimDataStore";
 import type { ValheimItem } from "../data/valheim-items";
 import { ItemIcon } from "../components/ui/ItemIcon";
 import { copyText } from "../lib/clipboard";
+import { CartLevel, CartQuantity, RefineWarning, RemoveFromCart } from "../components/cart/CartControls";
 import { ExportToListModal } from "../components/megalist/ExportToListModal";
 
 function CopyTextButton({ text, size = 12, className = "" }: { text: string; size?: number; className?: string }) {
@@ -87,7 +87,6 @@ export function Cart() {
   const navigate = useNavigate();
   const {
     cartItems,
-    removeFromCart,
     updateCartLevel,
     clearCart,
     setSelectedItem,
@@ -205,7 +204,8 @@ export function Cart() {
                   if (!item) return null;
                   const biome = getMinBiome(item);
                   return (
-                    <div key={entry.id} className="flex items-center gap-3 px-5 py-3 group hover:bg-zinc-800/20 transition-colors">
+                    <div key={entry.id} className="px-5 py-3 group hover:bg-zinc-800/20 transition-colors">
+                      <div className="flex items-center gap-3">
                       <button
                         onClick={() => navigateToItem(entry.id)}
                         className="w-8 h-8 shrink-0 flex items-center justify-center"
@@ -235,32 +235,15 @@ export function Cart() {
                           )}
                         </div>
                       </div>
-                      {item.maxQuality > 1 && (
-                        <div className="flex items-center gap-0.5 shrink-0">
-                          <button
-                            title="Decrease level"
-                            onClick={() => updateCartLevel(entry.id, Math.max(1, entry.targetLevel - 1))}
-                            className="w-5 h-5 rounded flex items-center justify-center text-zinc-500 hover:text-zinc-300 transition-colors"
-                          >
-                            <Minus className="w-3 h-3" />
-                          </button>
-                          <span className="text-[11px] font-mono text-zinc-400 w-8 text-center">Lv {entry.targetLevel}</span>
-                          <button
-                            title="Increase level"
-                            onClick={() => updateCartLevel(entry.id, Math.min(item.maxQuality, entry.targetLevel + 1))}
-                            className="w-5 h-5 rounded flex items-center justify-center text-zinc-500 hover:text-zinc-300 transition-colors"
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
+                      <CartLevel item={item} level={entry.targetLevel} onChange={(n) => updateCartLevel(entry.id, n)} />
+                      <CartQuantity item={item} quantity={entry.quantity} />
+                      <RemoveFromCart item={item} />
+                      </div>
+                      {refineSteps(item, entry.targetLevel) > 0 && (
+                        <div className="mt-2">
+                          <RefineWarning item={item} level={entry.targetLevel} />
                         </div>
                       )}
-                      <button
-                        onClick={() => removeFromCart(entry.id)}
-                        className="w-5 h-5 shrink-0 flex items-center justify-center text-zinc-600 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
-                        title="Remove from cart"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
                     </div>
                   );
                 })}
@@ -293,6 +276,15 @@ export function Cart() {
                       >
                         {mat.name}
                       </button>
+                      {mat.idol && (
+                        <span
+                          title="Used at the Forge of Potential. This is the count if every attempt works; a miss can cost you the item."
+                          className="flex items-center gap-1 text-[10px] font-medium text-amber-400 shrink-0"
+                        >
+                          <AlertTriangle className="w-3 h-3" />
+                          May break
+                        </span>
+                      )}
                       <CopyTextButton text={mat.name} className="opacity-0 group-hover:opacity-100 transition-opacity" />
                       {biome && (
                         <span className={cn(
@@ -303,7 +295,7 @@ export function Cart() {
                           {biome}
                         </span>
                       )}
-                      <span className="text-sm text-zinc-400 font-mono shrink-0 w-12 text-right">x{mat.amount}</span>
+                      <span className="text-sm text-zinc-400 font-mono shrink-0 min-w-12 text-right">x{mat.amount}</span>
                     </div>
                   );
                 })}

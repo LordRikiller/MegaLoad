@@ -28,6 +28,18 @@ if (rawText.charCodeAt(0) === 0xFEFF) rawText = rawText.substring(1);
 const raw = JSON.parse(rawText);
 const { items, recipes, creatureDrops, pieces, localization } = raw;
 
+// Cut content the game never localised; named here so the dev-command filter can show it.
+if (!localization.item_trophy_deer_white) localization.item_trophy_deer_white = "White Deer Trophy";
+
+// ── Dev-command-only prefabs + Idol odds, read from the shipped bundles ──
+// tools/unitypy/dump_prefab_refs.py + dump_dev_only.py walk everything the game
+// really spawns, drops, sells or lets you build. "cut" = never appears without a
+// dev command; "scenery" = placed in ruins but missing from every build menu.
+// Re-run both after a game patch.
+const readSidecar = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, f), "utf-8"));
+const DEV_ONLY = readSidecar("dev-only.json");
+const IDOL_ODDS = readSidecar("idol-odds.json");
+
 // ── 1.0 Idols: refinement requirement, not a crafting cost ──────────────
 // Valheim 1.0 appends the Forge of Potential refinement Idol to 271 recipes as a
 // Piece.Requirement with m_upgraderResource = true (amount 1, recover false). The
@@ -239,6 +251,7 @@ const CREATURE_ATTACK_PATTERNS = [
 
 // Specific prefabs to blacklist (NPC weapons, duplicates, world objects)
 const BLACKLISTED_PREFABS = new Set([
+  "Greydwarf_shaman_heal_frozen", // Creature attack ("heal")
   "GoblinSword",         // NPC fuling weapon
   "SwordIronFire",       // Duplicate Dyrnwyn (quest version, no recipe)
   "Charred_Melee_Dyrnwyn", // NPC creature variant
@@ -467,6 +480,7 @@ function findCreatureName(prefab) {
     "Dverger": "Dvergr Rogue (Mistlands)",
     "DvergerAshlands": "Dvergr Rogue (Ashlands)",
     "DvergerDeepNorth": "Dvergr Rogue (Deep North)",  // 1.0, 1500 HP
+    "Deer_White": "White Deer",
     "DvergerMage": "Dvergr Mage",
     "DvergerMageFire": "Dvergr Mage (Fire)",
     "DvergerMageIce": "Dvergr Mage (Frost)",
@@ -3955,6 +3969,22 @@ if (converted.some((e) => e.comfortGroup === COMFORT_UNGROUPED)) {
 }
 console.log(`Comfort: ${comfortCount} entries tagged from ${comfortPieceByPrefab.size} comfort pieces · groups ${JSON.stringify(comfortGroupMax)}`);
 
+// ── Dev-command-only entries ────────────────────────────────
+// A scenery container (Morkhalla's Ancient Chest) is still something you loot, so it stays.
+const devCounts = { cut: 0, scenery: 0 };
+for (const e of converted) {
+  const why = e.type === "WorldObject" ? undefined : DEV_ONLY[e.id];
+  if (!why || (why === "scenery" && e.storageSlots > 0)) continue;
+  e.devOnly = why;
+  devCounts[why]++;
+}
+console.log(`Dev-command only: ${devCounts.cut} cut, ${devCounts.scenery} scenery pieces`);
+// Idol odds: one roll per attempt, a miss can destroy the item.
+for (const e of converted) {
+  const odds = e.refinement && IDOL_ODDS[e.refinement.id];
+  if (odds) e.refinement = { ...e.refinement, success: odds.success, break: odds.break };
+}
+
 // ── Live meta: filters, rollup rules, factory tables ────────
 // Published beside the items as /data/valheim-meta.json so a new filter or a
 // corrected factory table reaches MegaLoad and MegaApp without an app release.
@@ -4219,7 +4249,8 @@ export interface ValheimItem {
   wikiGroup: string;    // Wiki group page name (empty if item has its own page)
   setEffect?: SetEffect | null; // Armor only — set bonus mechanics on the chest piece
   trinket?: TrinketEffect; // Trinkets only — what fires when the adrenaline bar fills
-  refinement?: { id: string; name: string } | null; // Idol the Forge of Potential consumes to refine this item (1.0); not a crafting cost
+  refinement?: { id: string; name: string; success?: number; break?: number } | null; // Idol the Forge of Potential consumes to refine this item (1.0); not a crafting cost. Odds per attempt: success first, else break destroys the item, else it drops a level
+  devOnly?: "cut" | "scenery"; // Not obtainable without dev commands: cut = never spawns, scenery = in ruins but not in any build menu
   craftAmount?: number; // How many one craft yields, when more than 1 (arrows 20, Bread Dough 2, meads 6)
   producedBy?: ProducedBy; // Factory conversion for outputs with no Recipe (Copper ← Copper Ore at the Smelter)
   materialClass?: "Raw" | "Crafted"; // Legacy (1.21): Raw / Crafted materials only — see itemClass

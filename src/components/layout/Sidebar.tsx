@@ -24,7 +24,6 @@ import {
   MessageCircle,
   Shield,
   ListChecks,
-  PawPrint,
   Map as MapIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -54,7 +53,6 @@ const navItems = [
   { to: "/trainer", icon: Gamepad2, label: "Trainer" },
   { to: "/valheim-data", icon: Database, label: "Valheim Data" },
   { to: "/map", icon: MapIcon, label: "World Map" },
-  { to: "/pets", icon: PawPrint, label: "Pet Calculator" },
   { to: "/megalist", icon: ListChecks, label: "MegaList" },
   { to: "/player-data", icon: UserCircle, label: "Player Data" },
   { to: "/logs", icon: ScrollText, label: "Log Viewer" },

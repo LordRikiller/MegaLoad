@@ -170,11 +170,12 @@ function buildPlayerContext(c: import("../lib/tauri-api").CharacterData): string
 
 function buildValheimDataContext(): string {
   const lines: string[] = [
-    `=== VALHEIM ITEM DATABASE (${VALHEIM_ITEMS.length} items) ===`,
+    `=== VALHEIM ITEM DATABASE (${VALHEIM_ITEMS.filter((i) => !i.devOnly).length} items) ===`,
     `Format: Name | Type | SubCat | Biomes | Station(Level) | Recipe | Stats`,
   ];
 
   for (const item of VALHEIM_ITEMS) {
+    if (item.devOnly) continue; // not obtainable in play
     const biomes = item.biomes.length > 0 ? item.biomes.join(",") : "—";
     const station = item.station ? `${item.station}${item.stationLevel > 1 ? `(${item.stationLevel})` : ""}` : "—";
 

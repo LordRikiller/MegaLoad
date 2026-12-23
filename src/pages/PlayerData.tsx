@@ -201,7 +201,8 @@ export function PlayerData() {
 
   const knowledgeData = useMemo(() => {
     if (!character) return { discovered: [], undiscovered: [], all: [] };
-    const all = VALHEIM_ITEMS.filter((i) => i.type !== "Creature");
+    // Cut items count only once this character has actually had one.
+    const all = VALHEIM_ITEMS.filter((i) => i.type !== "Creature" && (!i.devOnly || knownPrefabSet.has(i.id)));
     return { discovered: all.filter((i) => knownPrefabSet.has(i.id)), undiscovered: all.filter((i) => !knownPrefabSet.has(i.id)), all };
   }, [character, knownPrefabSet]);
 

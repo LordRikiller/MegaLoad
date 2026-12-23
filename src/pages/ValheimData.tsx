@@ -22,8 +22,6 @@ import {
   Lock,
   Store,
   Download,
-  Plus,
-  Minus,
   Trash2,
   LayoutGrid,
   Table2,
@@ -54,6 +52,9 @@ import { cn } from "../lib/utils";
 import {
   useValheimDataStore,
   getFilteredItems,
+  getCreatureDrops,
+  isCartable,
+  refineSteps,
   getUsedIn,
   getDroppedBy,
   getItemById,
@@ -107,6 +108,7 @@ import { usePlayerDataStore } from "../stores/playerDataStore";
 import { ItemIcon } from "../components/ui/ItemIcon";
 import { copyText } from "../lib/clipboard";
 import { ExportToListModal } from "../components/megalist/ExportToListModal";
+import { CartLevel, CartQuantity, CartQuickAdd, RefineWarning } from "../components/cart/CartControls";
 
 /** Renders a station icon */
 function StationIcon({ station, size = 36, className = "" }: { station: string; size?: number; className?: string }) {
@@ -376,6 +378,7 @@ function weaponExamples(creature: ValheimItem, damageTypes: string[], meleeOnly:
   const capTiers = creature.biomes.map((b) => order.indexOf(b)).filter((t) => t >= 0);
   const cap = capTiers.length ? Math.max(...capTiers) : order.length;
   const pool = VALHEIM_ITEMS.filter((i) => {
+    if (i.devOnly) return false;
     if (i.type !== "Weapon" && i.type !== "Ammo") return false;
     if (!EXAMPLE_FAMILIES.has(i.subcategory)) return false;
     if (meleeOnly && !MELEE_FAMILIES.has(i.subcategory)) return false;
@@ -603,9 +606,9 @@ function FilterCheckbox({
 export function ValheimData() {
   const navigate = useNavigate();
   const {
-    query, activeTypes, activeBiomes, activeStations, activeFactories, activeVendors, sortBy,
+    query, dataVersion, activeTypes, activeBiomes, activeStations, activeFactories, activeVendors, sortBy,
     selectedItem, selectedStation, selectedFactory, selectedVendor,
-    cartItems, activeSubcategories, onlyTameable, onlyContainers, activeFacets,
+    cartItems, activeSubcategories, onlyTameable, onlyContainers, onlyDevItems, creatureDropsMode, activeFacets,
     activeFactions, activeDealsDamage, activeWeakTo,
     viewMode, tableSortKey, tableSortDir,
     stationMaterialsMode, setStationMaterialsMode,
@@ -617,6 +620,7 @@ export function ValheimData() {
     toggleType, toggleSubcategory, toggleBiome, toggleStation, toggleFactory, toggleVendor,
     setOnlyTameable, toggleOnlyTameable,
     setOnlyContainers, toggleOnlyContainers, toggleFacet,
+    setOnlyDevItems, setCreatureDropsMode,
     toggleFaction, toggleDealsDamage, toggleWeakTo,
   } = useValheimDataStore();
 
@@ -685,7 +689,22 @@ export function ValheimData() {
     }
   }, [selectedItem, selectedStation, selectedFactory, selectedVendor]);
 
-  const rawItems = getFilteredItems(query, activeTypes, activeBiomes, activeStations, activeVendors, sortBy, activeSubcategories, activeFactories, onlyTameable, activeFactions, activeDealsDamage, activeWeakTo, onlyContainers, activeFacets);
+  const { rawItems, dropSources } = useMemo(() => {
+    const filtered = (q: string, types: string[], facetSel: Record<string, string[]>) =>
+      getFilteredItems(q, types, activeBiomes, activeStations, activeVendors, sortBy, activeSubcategories, activeFactories, onlyTameable, activeFactions, activeDealsDamage, activeWeakTo, onlyContainers, facetSel, onlyDevItems);
+    if (!creatureDropsMode) {
+      return { rawItems: filtered(query, activeTypes, activeFacets), dropSources: null };
+    }
+    // Drops: the filters choose the creatures, then we list what those drop.
+    // Any other ticked type still shows its own items alongside.
+    const drops = getCreatureDrops(query, filtered("", ["Creature"], {}), activeFacets, sortBy);
+    const otherTypes = activeTypes.filter((t) => t !== "Creature");
+    const others = otherTypes.length > 0 ? filtered(query, otherTypes, activeFacets) : [];
+    return {
+      rawItems: [...drops.items, ...others.filter((i) => !drops.sources.has(i.id))],
+      dropSources: drops.sources,
+    };
+  }, [dataVersion, query, activeTypes, activeBiomes, activeStations, activeVendors, sortBy, activeSubcategories, activeFactories, onlyTameable, activeFactions, activeDealsDamage, activeWeakTo, onlyContainers, activeFacets, onlyDevItems, creatureDropsMode]);
   // Apply discovery filter. Creatures are skipped from this filter since they
   // aren't "discovered" in the save-file knowledge lists (those cover
   // materials / recipes / pieces).
@@ -712,6 +731,9 @@ export function ValheimData() {
   // Baits etc. only join the materials rollups when their Activity is ticked.
   const rollupTags = activeFacetTags(activeFacets);
   const totalMatching = items.length;
+  // What the sidebar counts from: dev-only entries are either hidden or all there is.
+  const shownPool = VALHEIM_ITEMS.filter((i) => !!i.devOnly === onlyDevItems);
+  const devItemCount = VALHEIM_ITEMS.filter((i) => i.devOnly).length;
 
   const stationMaterials = useMemo<MaterialRollup>(() => {
     if (!stationMaterialsMode || activeStations.length === 0) return EMPTY_ROLLUP;
@@ -738,7 +760,7 @@ export function ValheimData() {
     return getCraftableItemCount(rawItems);
   }, [itemMaterialsActive, rawItems]);
   const subcategoryEntries = Object.entries(subcategoryCounts).sort((a, b) => b[1] - a[1]);
-  const hasActiveFilters = query || activeTypes.length > 0 || activeSubcategories.length > 0 || activeBiomes.length > 0 || activeStations.length > 0 || activeFactories.length > 0 || activeVendors.length > 0 || onlyTameable || onlyContainers || facetSelectionCount > 0 || activeFactions.length > 0 || activeDealsDamage.length > 0 || activeWeakTo.length > 0 || sortBy !== "name-asc";
+  const hasActiveFilters = query || activeTypes.length > 0 || activeSubcategories.length > 0 || activeBiomes.length > 0 || activeStations.length > 0 || activeFactories.length > 0 || activeVendors.length > 0 || onlyTameable || onlyContainers || onlyDevItems || facetSelectionCount > 0 || activeFactions.length > 0 || activeDealsDamage.length > 0 || activeWeakTo.length > 0 || sortBy !== "name-asc";
 
   // Group items by type (default) or by biome (when biome-grouped)
   const groupedItems = useMemo(() => {
@@ -815,7 +837,7 @@ export function ValheimData() {
     await saveTextFile(path, content);
   };
 
-  const activeFilterCount = activeTypes.length + activeSubcategories.length + activeBiomes.length + activeStations.length + activeFactories.length + activeVendors.length + (onlyTameable ? 1 : 0) + (onlyContainers ? 1 : 0) + facetSelectionCount + activeFactions.length + activeDealsDamage.length + activeWeakTo.length;
+  const activeFilterCount = activeTypes.length + activeSubcategories.length + activeBiomes.length + activeStations.length + activeFactories.length + activeVendors.length + (onlyTameable ? 1 : 0) + (onlyContainers ? 1 : 0) + (onlyDevItems ? 1 : 0) + facetSelectionCount + activeFactions.length + activeDealsDamage.length + activeWeakTo.length;
 
   // Browser-style back — first try to pop the in-page nav history (so chained
   // detail clicks unwind one step at a time). If history is empty: honour the
@@ -1068,6 +1090,7 @@ export function ValheimData() {
                   setActiveVendor("");
                   setOnlyTameable(false);
                   setOnlyContainers(false);
+                  setOnlyDevItems(false);
                   useValheimDataStore.setState({ activeFactions: [], activeDealsDamage: [], activeWeakTo: [], activeFacets: {} });
                   setStationMaterialsMode(false);
                   setItemMaterialsMode(false);
@@ -1100,6 +1123,27 @@ export function ValheimData() {
                   </FilterCheckbox>
                 );
               })}
+              {/* Creatures / Drops toggle: lists what the matching creatures
+                  drop. The creature filters below still pick the creatures. */}
+              {activeTypes.includes("Creature") && (
+                <div className="flex items-center rounded-md bg-zinc-800/40 border border-zinc-700/30 overflow-hidden mt-1.5 mx-1">
+                  {([[false, "Creatures"], [true, "Drops"]] as const).map(([mode, label]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setCreatureDropsMode(mode)}
+                      className={cn(
+                        "flex-1 flex items-center justify-center py-1 text-[10px] font-medium transition-colors first:border-r border-zinc-700/50",
+                        creatureDropsMode === mode
+                          ? mode ? "bg-amber-500/15 text-amber-400" : "bg-brand-500/15 text-brand-400"
+                          : "text-zinc-500 hover:text-zinc-300"
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               {/* Items / Materials toggle — flips the result pane to an
                   aggregated raw-material rollup for whichever craftable
                   types the user has selected (Weapons + Armour + Forge,
@@ -1141,7 +1185,7 @@ export function ValheimData() {
               <FilterCheckbox
                 checked={onlyContainers}
                 onChange={toggleOnlyContainers}
-                count={VALHEIM_ITEMS.filter((i) => (i.storageSlots ?? 0) > 0).length}
+                count={shownPool.filter((i) => (i.storageSlots ?? 0) > 0).length}
                 labelClassName="text-cyan-400"
               >
                 Containers
@@ -1150,11 +1194,23 @@ export function ValheimData() {
                 <FilterCheckbox
                   checked={onlyTameable}
                   onChange={toggleOnlyTameable}
-                  count={VALHEIM_ITEMS.filter((i) => i.tameable).length}
+                  count={shownPool.filter((i) => i.tameable).length}
                   labelClassName="text-emerald-400"
                 >
                   Tameable
                 </FilterCheckbox>
+              )}
+              {devItemCount > 0 && (
+                <div title="Entries you can't get in normal play: cut content, and scenery you can't build. Hidden unless this is ticked.">
+                  <FilterCheckbox
+                    checked={onlyDevItems}
+                    onChange={() => setOnlyDevItems(!onlyDevItems)}
+                    count={devItemCount}
+                    labelClassName="text-rose-400"
+                  >
+                    Dev commands only
+                  </FilterCheckbox>
+                </div>
               )}
             </FilterAccordion>
 
@@ -1223,7 +1279,7 @@ export function ValheimData() {
               <>
                 <FilterAccordion title="Faction" defaultOpen={activeTypes.includes("Creature")}>
                   {FACTION_LIST.map((f) => {
-                    const count = VALHEIM_ITEMS.filter((i) => i.type === "Creature" && i.faction === f).length;
+                    const count = shownPool.filter((i) => i.type === "Creature" && i.faction === f).length;
                     return (
                       <FilterCheckbox
                         key={f}
@@ -1239,7 +1295,7 @@ export function ValheimData() {
 
                 <FilterAccordion title="Deals Damage" defaultOpen={false}>
                   {DAMAGE_TYPES.map((d) => {
-                    const count = VALHEIM_ITEMS.filter((i) => i.dealsDamage?.includes(d)).length;
+                    const count = shownPool.filter((i) => i.dealsDamage?.includes(d)).length;
                     if (count === 0) return null;
                     return (
                       <FilterCheckbox
@@ -1256,7 +1312,7 @@ export function ValheimData() {
 
                 <FilterAccordion title="Weak To" defaultOpen={false}>
                   {DAMAGE_TYPES.map((d) => {
-                    const count = VALHEIM_ITEMS.filter((i) => i.weakTo?.includes(d)).length;
+                    const count = shownPool.filter((i) => i.weakTo?.includes(d)).length;
                     if (count === 0) return null;
                     return (
                       <FilterCheckbox
@@ -1450,6 +1506,22 @@ export function ValheimData() {
                   </button>
                 </span>
               )}
+              {onlyDevItems && (
+                <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/10 text-[11px] text-rose-400 border border-rose-500/20">
+                  Dev commands only
+                  <button title="Back to normal items" onClick={() => setOnlyDevItems(false)}>
+                    <X className="w-3 h-3 text-rose-400/50 hover:text-rose-400" />
+                  </button>
+                </span>
+              )}
+              {creatureDropsMode && (
+                <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 text-[11px] text-amber-300 border border-amber-500/20">
+                  Creature drops
+                  <button title="Switch back to creatures" onClick={() => setCreatureDropsMode(false)}>
+                    <X className="w-3 h-3 text-amber-300/50 hover:text-amber-300" />
+                  </button>
+                </span>
+              )}
               {facets.flatMap((f) => (activeFacets[f.id] || []).map((value) => {
                 const v = f.values.find((x) => x.value === value);
                 return (
@@ -1560,7 +1632,7 @@ export function ValheimData() {
               <p className="text-zinc-500">No items found</p>
             </div>
           ) : viewMode === "table" ? (
-            <ItemTable items={items} extraColumns={facetColumns} tableSortKey={tableSortKey} tableSortDir={tableSortDir} onSort={setTableSort} onSelect={selectItem} knownPrefabs={pageKnownPrefabs} hasCharacter={!!pageCharacter} />
+            <ItemTable items={items} dropSources={dropSources} extraColumns={facetColumns} tableSortKey={tableSortKey} tableSortDir={tableSortDir} onSort={setTableSort} onSelect={selectItem} knownPrefabs={pageKnownPrefabs} hasCharacter={!!pageCharacter} />
           ) : (
             <div className="space-y-6">
               {groupedItems.map(({ key, label, icon: GIcon, colorClass, items: groupItems }) => (
@@ -1642,7 +1714,13 @@ export function ValheimData() {
                                 ))}
                               </div>
                             )}
+                            {dropSources?.has(item.id) && (
+                              <p className="text-[10px] text-zinc-500 mt-1 line-clamp-2" title={dropSources.get(item.id)!.join("\n")}>
+                                Dropped by {dropSources.get(item.id)!.join(", ")}
+                              </p>
+                            )}
                           </div>
+                          <CartQuickAdd item={item} className="self-end" />
                         </div>
                       </div>
                     ))}
@@ -1671,9 +1749,11 @@ export function ValheimData() {
               ? ["Materials", ...activeSubcategories]
               : stationMaterialsMode && activeStations.length > 0
                 ? [stationMaterialsMode === "craft" ? "Craft Materials" : "Build Materials"]
-                : activeSubcategories.length
-                  ? activeSubcategories
-                  : undefined,
+                : creatureDropsMode
+                  ? ["Creature Drops", ...activeSubcategories]
+                  : activeSubcategories.length
+                    ? activeSubcategories
+                    : undefined,
           biomes: activeBiomes.length ? activeBiomes : undefined,
           stations: activeStations.length ? activeStations : undefined,
           factories: activeFactories.length ? activeFactories : undefined,
@@ -1695,6 +1775,9 @@ const TABLE_COLUMNS: { key: TableSortKey; label: string; className: string }[] =
   { key: "from", label: "From", className: "w-[130px]" },
   { key: "found", label: "Found", className: "w-[60px] text-center" },
 ];
+
+/** Wide enough for the in-cart quantity control, so adding never shifts a row. */
+const CART_COLUMN = "w-[132px] shrink-0 px-1";
 
 /** A facet column's display value for an item, or null when it has none. */
 function facetColumnValue(item: ValheimItem, col: FacetColumn): string | null {
@@ -1732,6 +1815,7 @@ function tableSortValue(item: ValheimItem, key: TableSortKey, knownPrefabs: Set<
 
 function ItemTable({
   items,
+  dropSources,
   extraColumns,
   tableSortKey,
   tableSortDir,
@@ -1741,6 +1825,8 @@ function ItemTable({
   hasCharacter,
 }: {
   items: ValheimItem[];
+  /** Creature Drops mode: who drops each item, shown in the From column. */
+  dropSources: Map<string, string[]> | null;
   extraColumns: FacetColumn[];
   tableSortKey: TableSortKey;
   tableSortDir: "asc" | "desc";
@@ -1752,18 +1838,20 @@ function ItemTable({
   // A facet column's sort stops applying once its facet is unticked.
   const sortKey: TableSortKey =
     tableSortKey.startsWith("field:") && !extraColumns.some((c) => `field:${c.field}` === tableSortKey) ? "name" : tableSortKey;
+  const from = (item: ValheimItem) => dropSources?.get(item.id)?.join(", ") ?? getItemSource(item);
   const sorted = useMemo(() => {
+    const value = (i: ValheimItem) => (sortKey === "from" ? from(i) : tableSortValue(i, sortKey, knownPrefabs));
     const arr = [...items];
     arr.sort((a, b) => {
-      const va = tableSortValue(a, sortKey, knownPrefabs);
-      const vb = tableSortValue(b, sortKey, knownPrefabs);
+      const va = value(a);
+      const vb = value(b);
       let cmp = 0;
       if (typeof va === "number" && typeof vb === "number") cmp = va - vb;
       else cmp = String(va).localeCompare(String(vb));
       return tableSortDir === "desc" ? -cmp : cmp;
     });
     return arr;
-  }, [items, sortKey, tableSortDir, knownPrefabs]);
+  }, [items, dropSources, sortKey, tableSortDir, knownPrefabs]);
 
   // Facet columns sit right after Name; the built-in ones follow.
   const headerColumns: { key: TableSortKey; label: string; className: string; style?: CSSProperties }[] = [
@@ -1802,6 +1890,7 @@ function ItemTable({
             )}
           </button>
         ))}
+        <div className={cn("text-[11px] font-semibold uppercase tracking-wider text-zinc-500 text-center", CART_COLUMN)}>Cart</div>
       </div>
       {/* Rows */}
       <div>
@@ -1870,8 +1959,8 @@ function ItemTable({
               ))}
             </div>
             {/* From */}
-            <div className={cn("px-2 text-[11px] text-zinc-500 truncate", TABLE_COLUMNS[4].className)} title={getItemSource(item)}>
-              {getItemSource(item) || "—"}
+            <div className={cn("px-2 text-[11px] text-zinc-500 truncate", TABLE_COLUMNS[4].className)} title={from(item)}>
+              {from(item) || "—"}
             </div>
             {/* Found */}
             <div className={cn("px-2 flex items-center justify-center", TABLE_COLUMNS[5].className)}>
@@ -1883,6 +1972,10 @@ function ItemTable({
                 <EyeOff className="w-3.5 h-3.5 text-zinc-600" aria-label="Not discovered" />
               )}
             </div>
+            {/* Cart */}
+            <div className={cn("flex items-center justify-center", CART_COLUMN)}>
+              <CartQuickAdd item={item} />
+            </div>
           </div>
         ))}
       </div>
@@ -1893,12 +1986,13 @@ function ItemTable({
 // ── Detail View ────────────────────────────────────────────
 
 function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void }) {
-  const { setSelectedItem, setActiveType, setActiveSubcategory, setActiveBiome, cartItems, addToCart, removeFromCart, setOnlyTameable, pushSelection, clearNavHistory } = useValheimDataStore();
+  const { setSelectedItem, setActiveType, setActiveSubcategory, setActiveBiome, cartItems, addToCart, removeFromCart, updateCartLevel, setOnlyTameable, pushSelection, clearNavHistory } = useValheimDataStore();
   const character = usePlayerDataStore((s) => s.character);
   const [statsLevel, setStatsLevel] = useState(1);
   // What's in the level box while the user is typing; null = mirror statsLevel.
   const [levelDraft, setLevelDraft] = useState<string | null>(null);
-  const [cartLevel, setCartLevel] = useState(item.maxQuality || 1);
+  const [cartLevel, setCartLevel] = useState(1);
+  const cartEntry = cartItems.find((c) => c.id === item.id);
   const [listModalOpen, setListModalOpen] = useState(false);
   const usedIn = getUsedIn(item.id);
   const droppedBy = getDroppedBy(item.id);
@@ -1935,6 +2029,7 @@ function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void })
     if (target) {
       setStatsLevel(1);
       setLevelDraft(null);
+      setCartLevel(1);
       pushSelection({ item: target, station: null, factory: null, vendor: null });
     }
   };
@@ -2005,6 +2100,11 @@ function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void })
                   {item.type === "Creature" ? "★ 0–2 Star" : `★ Max Lv ${item.maxQuality}`}
                 </span>
               )}
+              {item.devOnly && (
+                <span className="px-2.5 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                  {item.devOnly === "cut" ? "Dev command only" : "Scenery only"}
+                </span>
+              )}
               {item.tameable && (
                 <button
                   type="button"
@@ -2027,6 +2127,13 @@ function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void })
             </div>
             {item.description && (
               <p className="text-sm text-zinc-400 mt-2 leading-relaxed">{item.description}</p>
+            )}
+            {item.devOnly && (
+              <p className="text-xs text-rose-300/80 mt-2">
+                {item.devOnly === "cut"
+                  ? "This is in the game files but nothing in the world gives or spawns it, so only a dev command can."
+                  : "This turns up in the world as scenery, but you can't build it without a dev command."}
+              </p>
             )}
             {MEAD_EFFECTS[item.id] && (
               <div className="mt-2 flex items-start gap-2 rounded-lg bg-brand-500/10 border border-brand-500/20 px-3 py-2">
@@ -2066,29 +2173,12 @@ function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void })
               </a>
             )}
             <div className="flex items-center gap-2">
-              {!cartItems.some((c) => c.id === item.id) && item.maxQuality > 1 && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] text-zinc-500">Lv</span>
-                  <button
-                    title="Decrease level"
-                    onClick={() => setCartLevel(Math.max(1, cartLevel - 1))}
-                    className="w-5 h-5 rounded flex items-center justify-center glass border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors"
-                  >
-                    <Minus className="w-3 h-3" />
-                  </button>
-                  <span className="w-5 text-center text-xs font-mono text-zinc-300">{cartLevel}</span>
-                  <button
-                    title="Increase level"
-                    onClick={() => setCartLevel(Math.min(item.maxQuality, cartLevel + 1))}
-                    className="w-5 h-5 rounded flex items-center justify-center glass border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors"
-                  >
-                    <Plus className="w-3 h-3" />
-                  </button>
-                </div>
+              {isCartable(item) && (
+                <CartLevel item={item} level={cartEntry?.targetLevel ?? cartLevel} onChange={(n) => (cartEntry ? updateCartLevel(item.id, n) : setCartLevel(n))} />
               )}
-              {(() => {
-                const inCart = cartItems.some((c) => c.id === item.id);
-                return inCart ? (
+              {cartEntry ? (
+                <>
+                  <CartQuantity item={item} quantity={cartEntry.quantity} />
                   <button
                     onClick={() => removeFromCart(item.id)}
                     className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg glass border border-zinc-800 text-[11px] text-red-400 hover:text-red-300 hover:border-red-500/30 transition-colors"
@@ -2096,16 +2186,16 @@ function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void })
                     <Trash2 className="w-3 h-3" />
                     Remove
                   </button>
-                ) : (
-                  <button
-                    onClick={() => addToCart(item.id, cartLevel)}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-500/15 border border-brand-500/30 text-[11px] font-medium text-brand-400 hover:bg-brand-500/25 transition-colors"
-                  >
-                    <ShoppingCart className="w-3 h-3" />
-                    Cart
-                  </button>
-                );
-              })()}
+                </>
+              ) : isCartable(item) && (
+                <button
+                  onClick={() => addToCart(item.id, cartLevel)}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-500/15 border border-brand-500/30 text-[11px] font-medium text-brand-400 hover:bg-brand-500/25 transition-colors"
+                >
+                  <ShoppingCart className="w-3 h-3" />
+                  Cart
+                </button>
+              )}
             </div>
             <button
               onClick={() => setListModalOpen(true)}
@@ -2117,6 +2207,11 @@ function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void })
             </button>
           </div>
         </div>
+        {refineSteps(item, cartEntry?.targetLevel ?? cartLevel) > 0 && (
+          <div className="mt-3">
+            <RefineWarning item={item} level={cartEntry?.targetLevel ?? cartLevel} />
+          </div>
+        )}
       </div>
       <ExportToListModal
         open={listModalOpen}
@@ -2369,7 +2464,7 @@ function DetailView({ item, onBack }: { item: ValheimItem; onBack: () => void })
                 </div>
                 {pastRecipeMax && (
                   <p className="text-[10px] text-amber-400/90 leading-relaxed mb-2">
-                    Lv {statsLevel} is past this item's recipe max (Lv {item.maxQuality}) — reached at the Forge of Potential with Idols. Costs are not listed beyond level {item.maxQuality}.
+                    Lv {statsLevel} is past this item's recipe max (Lv {item.maxQuality}) — reached at the Forge of Potential with Idols. Set that level on the cart to see how many.
                   </p>
                 )}
                 <div className="space-y-0">

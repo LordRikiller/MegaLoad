@@ -1,11 +1,11 @@
 {
-  "version": "1.30.0",
-  "notes": "A new Dashboard: your character front and centre with health, stamina, eitr, Forsaken and achievement rings; the journey through all nine biomes with each Forsaken's trophy; your strongest skills; the achievements you're closest to; and quick tiles for every page. New 'Valheim' interface style (Settings > Appearance > Interface style): carved wood panels, parchment text and gold titles, like the game's own menus.",
-  "pub_date": "2026-12-12T13:54:55.000Z",
+  "version": "1.31.0",
+  "notes": "Valheim Data: tick Creature and switch to Drops to see what they drop. Items you can only get with dev commands are now hidden, with their own filter under Special. Cart: add items straight from the list, set quantities, and pick levels past the max with the Idols you'd need and the odds of it breaking. The Pet Calculator has been removed.",
+  "pub_date": "2026-12-23T00:15:28.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUo4Z004Um9JL3JZWU9aRjhGRnIxdjhvbEVhV1EzS2FEdkYweVV0b3ZpSk1Vc3JLbFJhVmZhRWVyTXo0aTdpREFxQUlXVGV4d3hkTUY1U1RkRkkxc3cwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDgzNjg3CWZpbGU6TWVnYUxvYWRfMS4zMC4wX3g2NC1zZXR1cC5uc2lzLnppcApVTEhhaUcxa3FkUjYvUVlNcit6R0RFdHpIMHYxcWZVZXNBRXJZMk84eEVxRVVhZlZUbDB3SkpQVlF0REN4VVhSREgyaWxqRjJ2SVJhaURxbjF4SE5EUT09Cg==",
-      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.30.0/MegaLoad_1.30.0_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUhlN2JFSlQzcE95MkdXK1ZJQjJRaGZuSGFPZDJGM0NIcjBvRjF0aDAzTVpONDFQbS95UDlGc0NscmZaVjQ1TGJUaVBwTncxVDYwam43TjY5anBrZFFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTg0OTEwCWZpbGU6TWVnYUxvYWRfMS4zMS4wX3g2NC1zZXR1cC5uc2lzLnppcApiWCtCeklodGFscmR5ZDFpR3BlNTNNRUhHbU1NVUUzQnF6WkN1ZzYwNEk5MkVaanpMRmtaTnVuM1JWUCtTQ3FXWEpmenZtYkI3UVpzWlRqM3BINWpEdz09Cg==",
+      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.31.0/MegaLoad_1.31.0_x64-setup.nsis.zip"
     }
   }
 }

@@ -291,7 +291,7 @@ export function cheatState(c: CharacterData): { clean: boolean; cheatedItems: nu
   return { clean: !c.used_cheats && cheatedItems === 0, cheatedItems };
 }
 
-export const TOTAL_TROPHY_COUNT = VALHEIM_ITEMS.filter((i) => i.subcategory === "Trophy").length;
+export const TOTAL_TROPHY_COUNT = VALHEIM_ITEMS.filter((i) => !i.devOnly && i.subcategory === "Trophy").length;
 
 // ── achievement checklists ─────────────────────────────────────────────
 

@@ -1,0 +1,66 @@
+{
+ "Upgrader0Armor": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader0Weapon": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader1Armor": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader1Weapon": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader2Armor": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader2Weapon": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader3Armor": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader3Weapon": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader4Armor": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader4Weapon": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader5Armor": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader5Weapon": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader6Armor": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader6Weapon": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader7Armor": {
+  "success": 0.65,
+  "break": 1.0
+ },
+ "Upgrader7Weapon": {
+  "success": 0.65,
+  "break": 1.0
+ }
+}
