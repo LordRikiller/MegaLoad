@@ -126,14 +126,20 @@ fn signed_put_once(path: &str, body: &str) -> Result<ureq::Response, ureq::Error
             ureq::Error::from(io)
         })?;
 
-    crate::commands::http::agent()
+    let mut req = crate::commands::http::agent()
         .put(&bugs_contents_url(path))
         .set("User-Agent", USER_AGENT)
         .set("Content-Type", "application/json")
         .set("X-MegaLoad-User", &user_id)
         .set("X-MegaLoad-Timestamp", &ts)
-        .set("X-MegaLoad-Sig", &sig)
-        .send_string(body)
+        .set("X-MegaLoad-Sig", &sig);
+    // Another account's files (banning somebody) take the owner's signature.
+    if let Some(admin_key) = read_admin_key() {
+        if let Ok(admin) = admin_sig(&admin_key, "PUT", &bugs_contents_path(path), &ts, body.as_bytes()) {
+            req = req.set("X-MegaLoad-Admin-Sig", &admin);
+        }
+    }
+    req.send_string(body)
 }
 
 /// Format a ureq error for user-facing surfacing. On HTTP Status errors we read
@@ -203,7 +209,10 @@ fn signed_delete_once(path: &str, body: &str) -> Result<ureq::Response, ureq::Er
                 ureq::Error::from(io)
             })?;
         req = req.set("X-MegaLoad-Admin-Sig", &sig);
-    } else {
+    }
+    // And as ourselves: a linked machine's admin key is only a marker ("synced"), so
+    // its own files have to go on its own signature.
+    {
         let (user_id, secret) = get_or_create_hmac_secret().map_err(|e| {
             let io = std::io::Error::new(std::io::ErrorKind::Other, e);
             ureq::Error::from(io)
@@ -220,14 +229,14 @@ fn signed_delete_once(path: &str, body: &str) -> Result<ureq::Response, ureq::Er
     req.send_string(body)
 }
 
-/// Sign and send a DELETE request. Uses admin HMAC if the local admin key
-/// file is present; otherwise user HMAC. Worker accepts either.
+/// Sign and send a DELETE request: with this device's key, and the admin key too if
+/// the file is present. The Worker accepts either.
 ///
-/// Auto-retries once on 401 (user-signed only — admin key doesn't roam through KV).
+/// Auto-retries once on 401.
 fn signed_delete(path: &str, body: &str) -> Result<ureq::Response, String> {
     match signed_delete_once(path, body) {
         Ok(r) => Ok(r),
-        Err(ureq::Error::Status(401, resp)) if read_admin_key().is_none() => {
+        Err(ureq::Error::Status(401, resp)) => {
             let detail = resp.into_string().unwrap_or_default();
             app_log(&format!(
                 "Worker DELETE 401 for {} — re-registering and retrying ({})",

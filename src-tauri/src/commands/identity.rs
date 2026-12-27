@@ -421,6 +421,13 @@ pub fn set_megaload_identity(display_name: String) -> Result<IdentityResult, Str
             &format!("Register user {}", trimmed),
             None,
         );
+        // The Worker lets a second device in with this. Failing isn't fatal: a new
+        // code can be generated in Settings.
+        if let Some(code) = &link_code {
+            if let Err(e) = crate::commands::worker_auth::publish_link_code(code) {
+                app_log(&format!("Link code not handed to MegaWorker: {}", e));
+            }
+        }
     }
 
     // Update user index
@@ -473,10 +480,14 @@ pub fn link_existing_account(display_name: String, link_code: String) -> Result<
 
     // Linking from another device — generate a fresh HMAC secret for this install.
     // Each device has its own secret registered with the Worker under the same user_id.
+    // The Worker has the say: it takes this key only with the account's link code. Asked
+    // before anything is saved, so a refusal leaves this machine as it was.
+    let secret = generate_hmac_secret();
+    crate::commands::worker_auth::register_device(&entry.user_id, &secret, Some(&code))?;
     let identity = MegaLoadIdentity {
         user_id: entry.user_id.clone(),
         display_name: entry.display_name.clone(),
-        hmac_secret: Some(generate_hmac_secret()),
+        hmac_secret: Some(secret),
     };
 
     // Save locally
@@ -486,12 +497,6 @@ pub fn link_existing_account(display_name: String, link_code: String) -> Result<
     fs::write(dir.join(IDENTITY_FILE), &json)
         .map_err(|e| format!("Failed to save identity: {}", e))?;
     let _ = fs::write(dir.join(LEGACY_IDENTITY_FILE), &json);
-
-    // This install has a brand new secret that the Worker has never seen, so
-    // register it now rather than waiting for the next launch. The Worker keeps
-    // one secret per DEVICE, so this sits alongside the other machine's rather
-    // than replacing it.
-    crate::commands::worker_auth::register_with_worker_best_effort();
 
     // Sync admin status from server — create local admin key if server says admin
     if profile.is_admin {
@@ -531,6 +536,9 @@ pub fn regenerate_link_code() -> Result<String, String> {
     profile.link_code_hash = Some(code_hash);
     let json = serde_json::to_string_pretty(&profile).map_err(|e| e.to_string())?;
     github_put_file(&path, json.as_bytes(), "Regenerate link code", Some(&sha))?;
+    // Without this the code is no use: the Worker is what checks it.
+    crate::commands::worker_auth::publish_link_code(&code)
+        .map_err(|e| format!("Couldn't save the link code: {}", e))?;
 
     app_log("Link code regenerated");
     Ok(code)
