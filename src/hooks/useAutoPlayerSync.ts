@@ -35,20 +35,26 @@ export function useAutoPlayerSync() {
   const initialTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialDone = useRef(false);
 
-  // Watcher + listener — always on so the local store stays fresh regardless of sync.
+  // The file watcher runs for as long as the app does. It must not share an effect
+  // with the sync settings: those load just after start-up, which stopped and
+  // restarted it, and the two calls run on a thread pool. When the stop landed
+  // last there was no watcher, and no save was uploaded, until the next launch.
+  useEffect(() => {
+    startPlayerDataWatcher().catch((e) =>
+      console.warn("[MegaLoad] Failed to start player data watcher:", e)
+    );
+    return () => {
+      stopPlayerDataWatcher().catch(() => {});
+    };
+  }, []);
+
+  // Listener — always on so the local store stays fresh regardless of sync.
   useEffect(() => {
     let unlistenFn: (() => void) | null = null;
     let cancelled = false;
 
     (async () => {
-      try {
-        await startPlayerDataWatcher();
-      } catch (e) {
-        console.warn("[MegaLoad] Failed to start player data watcher:", e);
-      }
-      if (cancelled) return;
-
-      unlistenFn = await listen("player-data-changed", () => {
+      const unlisten = await listen("player-data-changed", () => {
         // Always refresh local state.
         usePlayerDataStore.getState().refreshSelected();
 
@@ -80,6 +86,8 @@ export function useAutoPlayerSync() {
           }
         }, RECONCILE_DEBOUNCE_MS);
       });
+      if (cancelled) unlisten();
+      else unlistenFn = unlisten;
     })();
 
     return () => {
@@ -89,7 +97,6 @@ export function useAutoPlayerSync() {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
       }
-      stopPlayerDataWatcher().catch(() => {});
     };
   }, [enabled, autoSync, identity, addToast]);
 
