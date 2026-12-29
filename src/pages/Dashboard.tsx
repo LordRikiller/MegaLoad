@@ -25,11 +25,11 @@ import { BOSSES, blockOf, bossesBeaten, cheatState, useAchievementDefs, useEnemi
 // and Valheim Style, where .glass panels become carved wood).
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Each biome's Forsaken (Ocean has none) and the colour its path stone glows. */
-const JOURNEY: { biome: string; boss?: number; hue: string }[] = [
+/** Each biome's Forsaken (Ocean has none, so it shows the Serpent trophy) and the colour its path stone glows. */
+const JOURNEY: { biome: string; boss?: number; icon?: string; hue: string }[] = [
   { biome: "Meadows", boss: 0, hue: "#a3e635" },
   { biome: "Black Forest", boss: 1, hue: "#2dd4bf" },
-  { biome: "Ocean", hue: "#60a5fa" },
+  { biome: "Ocean", icon: "TrophySerpent", hue: "#60a5fa" },
   { biome: "Swamp", boss: 2, hue: "#22c55e" },
   { biome: "Mountain", boss: 3, hue: "#cbd5e1" },
   { biome: "Plains", boss: 4, hue: "#facc15" },
@@ -180,14 +180,14 @@ export function Dashboard() {
                 const seen = walked.has(j.biome);
                 const boss = j.boss !== undefined ? BOSSES[j.boss] : undefined;
                 const down = j.boss !== undefined && beaten[j.boss];
-                const img = boss ? (boss.trophy ? `/icons/${boss.trophy}.png` : "/icons/CrownJewel.png") : null;
+                const img = boss ? (boss.trophy ? `/icons/${boss.trophy}.png` : "/icons/CrownJewel.png") : j.icon ? `/icons/${j.icon}.png` : null;
                 return (
                   <button key={j.biome} onClick={() => openBiome(j.biome)} title={`${j.biome}${boss ? ` · ${boss.name}${down ? " (defeated)" : ""}` : ""}`}
                     className="group flex flex-col items-center text-center">
                     <div className={cn("relative w-[76px] h-[76px] rounded-2xl flex items-center justify-center border transition-all duration-300 group-hover:-translate-y-1",
                       seen ? "border-white/15" : "border-white/5 opacity-40 grayscale")}
                       style={{ background: seen ? `radial-gradient(circle at 50% 35%, ${j.hue}33, transparent 70%), rgba(0,0,0,0.25)` : "rgba(0,0,0,0.25)", boxShadow: seen ? `0 0 24px ${j.hue}26` : undefined }}>
-                      {img ? <img src={img} alt="" className={cn("w-12 h-12 object-contain drop-shadow-lg", !down && "opacity-50 saturate-0")} />
+                      {img ? <img src={img} alt="" className={cn("w-12 h-12 object-contain drop-shadow-lg", boss && !down && "opacity-50 saturate-0")} />
                            : <Globe className="w-8 h-8" style={{ color: seen ? j.hue : undefined }} />}
                       {(boss ? down : seen) && <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-500 text-[10px] text-zinc-950 font-bold flex items-center justify-center shadow">✓</span>}
                     </div>

@@ -1,11 +1,11 @@
 {
-  "version": "1.31.0",
-  "notes": "Valheim Data: tick Creature and switch to Drops to see what they drop. Items you can only get with dev commands are now hidden, with their own filter under Special. Cart: add items straight from the list, set quantities, and pick levels past the max with the Idols you'd need and the odds of it breaking. The Pet Calculator has been removed.",
-  "pub_date": "2026-12-23T00:15:28.000Z",
+  "version": "1.31.1",
+  "notes": "Dashboard: the Ocean stop on the Journey through the Tenth World now shows the Serpent trophy.",
+  "pub_date": "2026-12-29T04:06:48.258Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUhlN2JFSlQzcE95MkdXK1ZJQjJRaGZuSGFPZDJGM0NIcjBvRjF0aDAzTVpONDFQbS95UDlGc0NscmZaVjQ1TGJUaVBwTncxVDYwam43TjY5anBrZFFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTg0OTEwCWZpbGU6TWVnYUxvYWRfMS4zMS4wX3g2NC1zZXR1cC5uc2lzLnppcApiWCtCeklodGFscmR5ZDFpR3BlNTNNRUhHbU1NVUUzQnF6WkN1ZzYwNEk5MkVaanpMRmtaTnVuM1JWUCtTQ3FXWEpmenZtYkI3UVpzWlRqM3BINWpEdz09Cg==",
-      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.31.0/MegaLoad_1.31.0_x64-setup.nsis.zip"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZGtBN0hkQ3RKOUFmT25ITVZPSUEvTWhOKzkzYVFZTm5vUXBBa0xDWjVqNXBqd2lhKzJwZCtHNDBEdSs0VEExejkvVkVHMlE4aDk2YXV5NFloZUhCek5RQzYwb3JSbXdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTE3MTg4CWZpbGU6TWVnYUxvYWRfMS4zMS4xX3g2NC1zZXR1cC5uc2lzLnppcApERE53cGt5empqVDB6SVFONVA4ZWMrQkZuVWNnbXdISUJ3TDBoYVlCRzRQcFNRZlNXamx4LzIxSGs4TXRPVlpXTGUzTjZaMDFEMHlSclk1NDJWNFhDUT09Cg==",
+      "url": "https://github.com/LordRikiller/MegaLoad/releases/download/v1.31.1/MegaLoad_1.31.1_x64-setup.nsis.zip"
     }
   }
 }
