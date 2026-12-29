@@ -128,7 +128,8 @@ export function Dashboard() {
 
           {/* Who they are */}
           <div className="relative p-6 lg:p-8 flex flex-col justify-center">
-            <div className="text-[11px] font-semibold text-brand-400/80 uppercase tracking-[0.35em]">Skál, {profile?.name ?? "warrior"}</div>
+            {/* Runs on into the character's name below. Never the mod profile's name: that can be someone else. */}
+            <div className="text-[11px] font-semibold text-brand-400/80 uppercase tracking-[0.35em]">{character ? "Skál," : "Skál, warrior"}</div>
             <h1 className="dash-name font-norse font-bold text-6xl lg:text-7xl leading-[0.9] tracking-wide mt-2">
               {character?.name ?? "Your saga awaits"}
             </h1>
