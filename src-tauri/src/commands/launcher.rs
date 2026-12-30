@@ -240,16 +240,21 @@ fn is_process_running(name: &str) -> bool {
 //   Upload complete, result OK                  <- uploads done
 //   YldWriteCacheDirectoryToFile - saved to '...892970/remotecache.vdf'  <- closes
 //
-// The cache write is the FINAL step. That is precisely why the previous detector
-// was INVERTED: it treated a fresh remotecache.vdf mtime as "syncing", but Steam
-// only touches that file AFTER the sync finishes — so it flagged "syncing" for a
-// few seconds once the upload was already done, and stayed silent during the
-// actual upload. We now look for an upload start with no following terminator.
+// Three things about that log make a naive "last start vs last end" check wrong:
+//
+//   * It rotates at ~1 MB, mid-upload if that's when it fills: cloud_log.txt is
+//     renamed to cloud_log.previous.txt and a fresh file starts. The "Starting
+//     sync" line is then in the old file, so both files are read as one stream.
+//   * An upload runs as several batches ("Upload batch initiated"), each of which
+//     is proof on its own that an upload is open.
+//   * The cache write is NOT proof an upload ended. Steam also writes it for every
+//     save the running game makes, so relaunching mid-upload logs plenty of them.
+//     It only closes an episode that had nothing to upload (no batches).
 
-/// How many bytes to read from the end of cloud_log.txt. An episode is at most a
-/// few hundred lines; 256 KiB covers thousands, so the markers are always in view.
-const CLOUD_LOG_TAIL_BYTES: u64 = 256 * 1024;
-/// Steam writes cloud_log.txt continuously while uploading. If it hasn't been
+/// How many bytes to read from the end of the cloud log, across both files. A big
+/// world's upload logs ~170 KB, so this keeps a whole episode in view.
+const CLOUD_LOG_TAIL_BYTES: u64 = 512 * 1024;
+/// Steam writes the cloud log continuously while uploading. If it hasn't been
 /// touched within this window, no sync is active — this also clears a stuck or
 /// interrupted episode that never logged its terminator.
 const CLOUD_LOG_STALE_SECS: u64 = 180;
@@ -258,9 +263,8 @@ const CLOUD_LOG_STALE_SECS: u64 = 180;
 /// Two independent signals:
 ///   1. appmanifest_892970.acf StateFlags has active bits → a game update,
 ///      validation, or download is running (launching mid-update is unsafe).
-///   2. cloud_log.txt shows an upload episode that has started but not yet written
-///      its terminating "Upload complete" / cache-write line → Steam Cloud is
-///      actively uploading the previous session's saves.
+///   2. The Steam cloud log shows an upload episode that has started but not yet
+///      finished → Steam Cloud is actively uploading the previous session's saves.
 fn is_cloud_syncing(valheim_path: &str) -> bool {
     let game_dir = PathBuf::from(valheim_path);
 
@@ -301,46 +305,59 @@ fn is_cloud_syncing(valheim_path: &str) -> bool {
     false
 }
 
-/// Parse the tail of <Steam>/logs/cloud_log.txt and decide whether Valheim's most
-/// recent upload episode is still open — i.e. an upload has started and no
-/// terminating "Upload complete" / cache-write line has followed it yet.
+/// Read the tail of Steam's cloud log and decide whether Valheim's most recent
+/// upload episode is still open.
 fn is_cloud_upload_in_flight(steam_root: &Path) -> bool {
-    let log_path = steam_root.join("logs").join("cloud_log.txt");
+    let logs = steam_root.join("logs");
+    let current = logs.join("cloud_log.txt");
+    let previous = logs.join("cloud_log.previous.txt");
 
-    // Recency guard: bounds the bracket check and clears stuck/interrupted episodes.
-    if !was_modified_within_secs(&log_path, CLOUD_LOG_STALE_SECS) {
+    // Recency guard: bounds the bracket check and clears stuck/interrupted
+    // episodes. Either file counts — right after a rotation only the old one may
+    // exist.
+    if !was_modified_within_secs(&current, CLOUD_LOG_STALE_SECS)
+        && !was_modified_within_secs(&previous, CLOUD_LOG_STALE_SECS)
+    {
         return false;
     }
 
-    let tail = match read_file_tail(&log_path, CLOUD_LOG_TAIL_BYTES) {
-        Some(t) => t,
-        None => return false,
+    // Current file first: if Steam rotates between the two reads, the lines just
+    // read turn up again in `previous`, which is harmless. The other order could
+    // miss them.
+    let newer = read_file_tail(&current, CLOUD_LOG_TAIL_BYTES).unwrap_or_default();
+    let remaining = CLOUD_LOG_TAIL_BYTES.saturating_sub(newer.len() as u64);
+    let older = if remaining > 0 {
+        read_file_tail(&previous, remaining).unwrap_or_default()
+    } else {
+        String::new()
     };
 
+    is_upload_open(older.lines().chain(newer.lines()))
+}
+
+/// Walk cloud log lines oldest to newest and report whether Valheim's last upload
+/// episode is still open at the end.
+fn is_upload_open<'a>(lines: impl Iterator<Item = &'a str>) -> bool {
     let tag = format!("[AppID {}]", VALHEIM_APP_ID);
-    let mut last_upload_start: Option<usize> = None;
-    let mut last_terminator: Option<usize> = None;
+    let mut open = false;
+    let mut has_batch = false;
 
-    for (i, line) in tail.lines().enumerate() {
-        if !line.contains(&tag) {
-            continue;
-        }
+    for line in lines.filter(|l| l.contains(&tag)) {
         if line.contains("Starting sync (up") {
-            last_upload_start = Some(i);
-        } else if line.contains("Upload complete, result OK") || line.contains("remotecache.vdf") {
-            // Any "Upload complete" or cache-write terminates the prior episode.
-            last_terminator = Some(i);
+            open = true;
+            has_batch = false;
+        } else if line.contains("Upload batch initiated") {
+            open = true;
+            has_batch = true;
+        } else if line.contains("Upload complete") {
+            // "Upload complete, result ..." or "Upload complete in build list".
+            open = false;
+        } else if line.contains("remotecache.vdf") && !has_batch {
+            open = false;
         }
     }
 
-    match (last_upload_start, last_terminator) {
-        // An upload started after the last terminator → still uploading.
-        (Some(start), Some(end)) => start > end,
-        // An upload started and nothing terminated it within the tail window.
-        (Some(_), None) => true,
-        // No upload episode in the tail → not uploading.
-        _ => false,
-    }
+    open
 }
 
 /// Read up to `max_bytes` from the end of a file as a lossy UTF-8 string. A
@@ -381,4 +398,97 @@ fn was_modified_within_secs(path: &Path, secs: u64) -> bool {
         .and_then(|t| SystemTime::now().duration_since(t).ok())
         .map(|d| d.as_secs() < secs)
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Lines as Steam wrote them on 2026-12-30, when the log rotated mid-upload.
+    const START: &str = "[2026-12-30 14:50:36] [AppID 892970] Starting sync (up,AC Exit,)";
+    const AUTOCLOUD_DONE: &str = "[2026-12-30 14:50:36] [AppID 892970] AutoCloud complete";
+    const BATCH: &str = "[2026-12-30 14:50:37] [AppID 892970] Upload batch initiated, ID: 1204654012308182686, ChangeNumber: 3160, App Build ID: 27032906";
+    const FILE_OK: &str = "[2026-12-30 14:51:53] [AppID 892970] Upload OK for file worlds/Thrudvangar2/_main.1766.ok";
+    const DONE: &str = "[2026-12-30 14:51:54] [AppID 892970] Upload complete, result OK";
+    const NOTHING_TO_DO: &str = "[2026-12-30 14:51:55] [AppID 892970] Upload complete in build list";
+    const CACHE: &str = r"[2026-12-30 14:51:54] [AppID 892970] YldWriteCacheDirectoryToFile - saved to 'C:\Program Files (x86)\Steam/userdata/1/892970/remotecache.vdf'";
+
+    fn open(lines: &[&str]) -> bool {
+        is_upload_open(lines.iter().copied())
+    }
+
+    /// A throwaway Steam root holding the given log files.
+    fn steam_root(name: &str, previous: Option<&str>, current: Option<&str>) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("megaload-cloudlog-{}-{}", name, std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let logs = root.join("logs");
+        fs::create_dir_all(&logs).unwrap();
+        if let Some(text) = previous {
+            fs::write(logs.join("cloud_log.previous.txt"), text).unwrap();
+        }
+        if let Some(text) = current {
+            fs::write(logs.join("cloud_log.txt"), text).unwrap();
+        }
+        root
+    }
+
+    #[test]
+    fn normal_episode_opens_and_closes() {
+        assert!(open(&[START]));
+        assert!(open(&[START, AUTOCLOUD_DONE, BATCH, FILE_OK]));
+        assert!(!open(&[START, AUTOCLOUD_DONE, BATCH, FILE_OK, DONE]));
+        assert!(!open(&[START, AUTOCLOUD_DONE, BATCH, FILE_OK, DONE, CACHE]));
+        assert!(!open(&[]));
+    }
+
+    #[test]
+    fn a_batch_alone_means_uploading() {
+        assert!(open(&[FILE_OK, BATCH, FILE_OK]));
+    }
+
+    #[test]
+    fn cache_writes_do_not_end_an_upload_with_batches() {
+        assert!(open(&[START, BATCH, CACHE, CACHE, FILE_OK]));
+    }
+
+    #[test]
+    fn episode_with_nothing_to_upload_closes() {
+        assert!(!open(&[START, AUTOCLOUD_DONE, CACHE]));
+        assert!(!open(&[START, AUTOCLOUD_DONE, NOTHING_TO_DO]));
+        // Even straight after an episode that did upload.
+        assert!(!open(&[START, BATCH, DONE, START, AUTOCLOUD_DONE, CACHE]));
+    }
+
+    #[test]
+    fn other_apps_are_ignored() {
+        let other_start = START.replace("892970", "2371090");
+        let other_done = DONE.replace("892970", "2371090");
+        assert!(!open(&[&other_start]));
+        assert!(open(&[START, BATCH, &other_done]));
+    }
+
+    #[test]
+    fn upload_is_still_seen_after_the_log_rotates() {
+        let before = [START, AUTOCLOUD_DONE, BATCH].join("\n");
+
+        // Fresh file holds only file lines — nothing in it opens an episode.
+        let root = steam_root("rotated", Some(&before), Some(FILE_OK));
+        assert!(is_cloud_upload_in_flight(&root));
+
+        fs::write(root.join("logs").join("cloud_log.txt"), [FILE_OK, DONE].join("\n")).unwrap();
+        assert!(!is_cloud_upload_in_flight(&root));
+        fs::remove_dir_all(&root).unwrap();
+
+        // Caught between the rename and the new file appearing.
+        let root = steam_root("renamed", Some(&before), None);
+        assert!(is_cloud_upload_in_flight(&root));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn missing_logs_mean_not_uploading() {
+        let root = steam_root("missing", None, None);
+        assert!(!is_cloud_upload_in_flight(&root));
+        fs::remove_dir_all(&root).unwrap();
+    }
 }
