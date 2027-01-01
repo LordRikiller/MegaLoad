@@ -13,7 +13,7 @@ import type { CharacterData } from "./tauri-api";
  *
  * Valheim 1.0's eighth, Kall Fimbulbringer (`ach_boss8frozenking`, "Defeat the
  * Shackled One"), is deliberately NOT in this set — **he drops no trophy at
- * all.** Every other Deep North creature has one (Moose, Seal, Barka, Writhan,
+ * all.** Every other Deep North creature has one (Moose, Seal, Barka,
  * Elaking, both Jotun), but the boss himself does not, so a trophy count can
  * never see him.
  */

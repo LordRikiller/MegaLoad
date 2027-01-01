@@ -406,6 +406,16 @@ for (const [finalId, baseRecipe] of Object.entries(MEAD_BASE_MAP)) {
     recipeMap[finalId] = baseRecipe;
   }
 }
+// The Thungr you fight is GoblinBruteBros (4200 HP, Zil on his back, always drops the trophy).
+// GoblinBrute_Hildir is an unused 800 HP stand-in, but it is the id the apps list, so it takes
+// the real one's numbers. Zil "drops" from him as a creature: he has his own entry.
+{
+  const listed = creatureDrops.find(c => c.creature === "GoblinBrute_Hildir");
+  const real = creatureDrops.find(c => c.creature === "GoblinBruteBros");
+  if (listed && real) {
+    Object.assign(listed, real, { creature: listed.creature, drops: real.drops.filter(d => d.prefab !== "GoblinShaman_Hildir") });
+  }
+}
 // ── Build creature drop lookup: item prefab -> [{creature, chance, min, max}] ──
 const dropLookup = {};  // item prefab -> [{creaturePrefab, creature, chance, min, max, biome?}]
 // creature prefab -> game faction (e.g. "DeepNorth"), read by guessCreatureBiome.
@@ -601,7 +611,6 @@ function mapItemType(gameType, prefab, shared) {
 // ── Subcategory overrides (prefab → subcategory) ──
 const SUBCATEGORY_OVERRIDE = {
   Acorn:               "Seed",
-  TrophyDeer:          "Boss Caller",
   AncientSeed:         "Boss Caller",
   WitheredBone:        "Boss Caller",
   DragonEgg:           "Boss Caller",
@@ -831,6 +840,7 @@ const RAW_MATERIAL_BIOME = {
   "Entrails": "Swamp",
   "Ooze": "Swamp",
   "Root": "Swamp",
+  "WrithanRoots": "Swamp",            // Writhan spawns in the Swamp only (_SpawnList_base, 2-8 km from the centre)
   "ElderBark": "Swamp",
   // ── Bog Witch stock, ungated or gated below Swamp ──
   // The witch lives in the Swamp, so Swamp is the floor for everything she sells
@@ -934,7 +944,6 @@ const RAW_MATERIAL_BIOME = {
   "Gold": "Deep North",                 // "Bloodgold"
   "SpiceDeepNorth": "Deep North",
   "BarkaBranch": "Deep North",
-  "WrithanRoots": "Deep North",
   "MooseHide": "Deep North",
   "MooseSinew": "Deep North",
   "SealHide": "Deep North",
@@ -1211,8 +1220,8 @@ const BIOME_OVERRIDE = {
   // ─── Trophies (biome of the creature) ───
   "TrophyDraugr": ["Meadows", "Swamp", "Mountain"],
   "TrophyDraugrFem": ["Meadows", "Swamp", "Mountain"],
-  "TrophyDraugrElite": ["Meadows", "Swamp", "Mountain"],
-  "TrophySkeleton": ["Meadows", "Black Forest", "Swamp", "Mountain", "Plains"],  // +Plains (post-Bonemass night spawns)
+  "TrophyDraugrElite": ["Meadows", "Swamp"],   // Draugr villages + Swamp; no Mountain spawner in the game
+  "TrophySkeleton": ["Meadows", "Black Forest", "Swamp", "Mountain", "Plains", "Deep North"],  // +Plains (post-Bonemass night spawns), +Deep North (Skeleton_DeepNorth)
   "TrophySkeletonPoison": ["Black Forest"],
   "TrophyDeer": ["Meadows", "Black Forest"],
   "TrophySeekerQueen": ["Mistlands"],
@@ -1225,7 +1234,7 @@ const BIOME_OVERRIDE = {
   "Deer": ["Meadows", "Black Forest"],
   "Draugr": ["Meadows", "Swamp", "Mountain"],
   "Draugr_Ranged": ["Meadows", "Swamp", "Mountain"],
-  "Draugr_Elite": ["Meadows", "Swamp", "Mountain"],
+  "Draugr_Elite": ["Meadows", "Swamp"],
   "Skeleton": ["Meadows", "Black Forest", "Swamp", "Mountain", "Plains"],          // +Plains (post-Bonemass night spawns)
   "Skeleton_NoArcher": ["Meadows", "Black Forest", "Swamp", "Mountain", "Plains"], // +Plains
   "Skeleton_Poison": ["Black Forest"],
@@ -2797,7 +2806,7 @@ function guessCreatureBiome(prefab) {
   //    contains "troll" and would otherwise be filed under Black Forest. ──
   if (p.includes("trollsnow")) return "Deep North";   // Snow Troll, not a BF troll
   if (p.includes("jotun") || p.includes("moose") || p.includes("elaking") ||
-      p.includes("seal") || p.includes("writhan") || p.includes("frozenking") ||
+      p.includes("seal") || p.includes("frozenking") ||
       p.includes("barka") || p.includes("frysling") || p.includes("frostwisp") ||
       p.startsWith("aspect_")) return "Deep North";
   if (p === "hen") return "Meadows";                  // Chicken's adult form
@@ -2825,7 +2834,7 @@ function guessCreatureBiome(prefab) {
       p.includes("hatchling") || p.includes("ulv") || p.includes("bat") || p.includes("stonegolem")) return "Mountain";
   if (p.includes("draugr") || p.includes("blob") || p.includes("wraith") || p.includes("leech") ||
       p.includes("surtling") || p.includes("bonemass") || p.includes("abomination") ||
-      p.includes("bogwitch") || p.includes("kvastur")) return "Swamp";
+      p.includes("bogwitch") || p.includes("kvastur") || p.includes("writhan")) return "Swamp";
   if (p.includes("troll") || p.includes("greydwarf") || p.includes("skeleton") || p.includes("gdking") ||
       p.includes("ghost")) return "Black Forest";
   if (p.includes("boar") || p.includes("deer") || p.includes("neck") || p.includes("greyling") ||
